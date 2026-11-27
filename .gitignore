@@ -1,0 +1,27 @@
+cat << 'EOF' > .gitignore
+# Великі датасети та згенерований кеш (5.6 GB — НЕ пушити на GitHub!)
+data/raw/
+data/processed/
+*.csv
+*.parquet
+*.npy
+
+# Кеш NLP-моделей
+.model_cache/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# macOS та IDE
+.DS_Store
+.vscode/
+.idea/
+
+# Документи (прибери рядок нижче, якщо хочеш пушити тези .docx у репо)
+*.docx
+EOF
