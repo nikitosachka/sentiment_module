@@ -141,6 +141,41 @@ _CSS = """
   to { transform: scaleX(1); }
 }
 
+@keyframes clusterBreath {
+  0%, 100% { opacity: 0.72; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+
+@keyframes pingRing {
+  0% { opacity: 0.85; transform: scale(0.7); }
+  100% { opacity: 0; transform: scale(1.9); }
+}
+
+@keyframes eqPulse {
+  0%, 100% { transform: scaleY(0.42); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes dashFlow {
+  from { stroke-dashoffset: 36; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes ecgTrace {
+  0% { stroke-dashoffset: 240; }
+  100% { stroke-dashoffset: 0; }
+}
+
+@keyframes barShimmer {
+  0%, 100% { opacity: 0.86; }
+  50% { opacity: 1; }
+}
+
+@keyframes orbitSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
 html, body, [class*="css"] {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
@@ -156,7 +191,7 @@ html, body, [class*="css"] {
 }
 
 .block-container {
-  padding-top: 1.2rem;
+  padding-top: 0.95rem;
   padding-bottom: 2.5rem;
   max-width: 1380px;
 }
@@ -177,6 +212,179 @@ footer { visibility: hidden; }
 [data-testid="stSidebar"] {
   background: #0C0D10;
   border-right: 1px solid var(--border-hairline);
+}
+
+[data-testid="stSidebar"] [data-testid="stSidebarContent"] {
+  padding-top: 0.4rem;
+}
+
+/* Top Brand Bar & Top Segmented Navigation */
+.topbar-shell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  border-bottom: 1px solid var(--border-hairline);
+  padding-bottom: 0.65rem;
+  margin-bottom: 0.6rem;
+  animation: fadeInUp 0.3s ease both;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.topbar-brand {
+  font-size: 0.96rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #FAFAFA;
+  white-space: nowrap;
+}
+
+.topbar-sep {
+  color: var(--border-strong);
+  font-size: 0.85rem;
+}
+
+.topbar-sub {
+  font-size: 0.80rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.topbar-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  padding-left: 0.25rem;
+  white-space: nowrap;
+}
+
+[data-testid="stMain"] [data-testid="stButtonGroup"] {
+  background: rgba(17, 19, 24, 0.82);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  padding: 4px;
+  width: 100%;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+[data-testid="stMain"] [data-testid="stButtonGroup"] button {
+  border-radius: 8px !important;
+  font-size: 0.84rem !important;
+  font-weight: 500 !important;
+  white-space: nowrap !important;
+  color: var(--text-secondary) !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  transition: all 0.18s ease !important;
+}
+
+[data-testid="stMain"] [data-testid="stButtonGroup"] button:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #FAFAFA !important;
+}
+
+[data-testid="stMain"] [data-testid="stButtonGroup"] button[aria-checked="true"],
+[data-testid="stMain"] [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"] {
+  background: rgba(59, 130, 246, 0.18) !important;
+  border: 1px solid rgba(59, 130, 246, 0.48) !important;
+  color: #FAFAFA !important;
+  font-weight: 600 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 0 16px rgba(59, 130, 246, 0.18) !important;
+}
+
+/* Sidebar Telemetry Panels */
+.sb-panel {
+  background: linear-gradient(160deg, rgba(24, 27, 34, 0.92), rgba(15, 17, 22, 0.92));
+  border: 1px solid var(--border-hairline);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  border-radius: 12px;
+  padding: 0.85rem 0.95rem;
+  margin-bottom: 0.75rem;
+  animation: fadeInUp 0.35s ease both;
+}
+
+.sb-panel-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.10em;
+  color: #60A5FA;
+  margin-bottom: 0.55rem;
+}
+
+.sb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.32rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.sb-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.sb-left {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.sb-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sb-dot.ok {
+  background: #10B981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.55);
+}
+
+.sb-dot.idle {
+  background: #52525B;
+}
+
+.sb-label {
+  font-size: 0.80rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sb-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #E4E4E7;
+  white-space: nowrap;
+}
+
+.sb-hint {
+  font-size: 0.80rem;
+  line-height: 1.48;
+  color: var(--text-secondary);
 }
 
 [data-testid="stSidebar"] [role="radiogroup"] {
@@ -479,13 +687,39 @@ footer { visibility: hidden; }
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.9rem;
-  background: var(--bg-card);
+  background: linear-gradient(135deg, rgba(17, 19, 24, 0.92) 0%, rgba(12, 16, 26, 0.86) 100%);
   border: 1px solid var(--border-hairline);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   border-radius: 14px;
   padding: 1rem 1.35rem;
   margin-bottom: 1.05rem;
   animation: fadeInUp 0.35s ease both;
+}
+
+.page-hdr.with-visual {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 156px;
+  gap: 1.25rem;
+  align-items: center;
+  padding: 1.05rem 1.35rem;
+}
+
+.ph-main {
+  min-width: 0;
+}
+
+.ph-badges {
+  margin-top: 0.65rem;
+}
+
+.page-hdr-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(9, 9, 11, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  padding: 0.35rem;
 }
 
 .ph-left {
@@ -992,6 +1226,11 @@ footer { visibility: hidden; }
   .pipeline-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 }
 
+@media (max-width: 960px) {
+  .page-hdr.with-visual { grid-template-columns: 1fr; }
+  .page-hdr-visual { display: none; }
+}
+
 @media (max-width: 640px) {
   .kpi-grid { grid-template-columns: 1fr !important; }
   .pipeline-grid { grid-template-columns: 1fr !important; }
@@ -1004,6 +1243,249 @@ footer { visibility: hidden; }
 def inject_theme() -> None:
     """Підключити глобальні CSS-стилі та анімації до Streamlit-сторінки."""
     st.markdown(_CSS, unsafe_allow_html=True)
+
+
+def render_topbar_header(seg_ready: bool = False, sent_ready: bool = False) -> None:
+    """Відобразити компактну верхню панель бренду та статусів сесії."""
+    seg_cls = "ready" if seg_ready else ""
+    sent_cls = "ready" if sent_ready else ""
+    seg_txt = "HDBSCAN ON" if seg_ready else "HDBSCAN IDLE"
+    sent_txt = "NLP ON" if sent_ready else "NLP IDLE"
+    shield_svg = svg_icon("shield", size=18, color="#3B82F6")
+    markup = (
+        '<div class="topbar-shell">'
+        '<div class="topbar-left">'
+        f'{shield_svg}'
+        '<span class="topbar-brand">SENTINEL</span>'
+        '<span class="topbar-sep">/</span>'
+        '<span class="topbar-sub">Аналітика інформаційних ризиків</span>'
+        '</div>'
+        '<div class="topbar-right">'
+        '<span class="live-badge"><span class="live-dot"></span>ONLINE</span>'
+        f'<span class="status-pill {seg_cls}">{seg_txt}</span>'
+        f'<span class="status-pill {sent_cls}">{sent_txt}</span>'
+        '<span class="topbar-meta">КНУ • ФІТ • 2026</span>'
+        '</div>'
+        '</div>'
+    )
+    st.markdown(markup, unsafe_allow_html=True)
+
+
+def render_sidebar_telemetry(
+    page_name: str,
+    seg_count: Optional[int],
+    sent_count: Optional[int],
+    risk_ready: bool,
+    files_status: list[tuple[str, bool]],
+    hint: str,
+) -> None:
+    """Відобразити компактну панель телеметрії та готовності даних у сайдбарі."""
+    seg_dot = "ok" if seg_count is not None else "idle"
+    sent_dot = "ok" if sent_count is not None else "idle"
+    risk_dot = "ok" if risk_ready else "idle"
+
+    seg_val = f"{seg_count:,} кан." if seg_count is not None else "IDLE"
+    sent_val = f"{sent_count:,} пост." if sent_count is not None else "IDLE"
+    risk_val = "READY" if risk_ready else "IDLE"
+
+    file_rows = "".join(
+        '<div class="sb-row">'
+        '<div class="sb-left">'
+        f'<span class="sb-dot {"ok" if exists else "idle"}"></span>'
+        f'<span class="sb-label">{html.escape(fname)}</span>'
+        '</div>'
+        f'<span class="sb-val">{"OK" if exists else "MISSING"}</span>'
+        '</div>'
+        for fname, exists in files_status
+    )
+
+    markup = (
+        '<div class="sb-panel">'
+        '<div class="sb-panel-title">СТАН СЕСІЇ</div>'
+        '<div class="sb-row">'
+        f'<div class="sb-left"><span class="sb-dot {seg_dot}"></span><span class="sb-label">HDBSCAN</span></div>'
+        f'<span class="sb-val">{html.escape(seg_val)}</span>'
+        '</div>'
+        '<div class="sb-row">'
+        f'<div class="sb-left"><span class="sb-dot {sent_dot}"></span><span class="sb-label">XLM-RoBERTa</span></div>'
+        f'<span class="sb-val">{html.escape(sent_val)}</span>'
+        '</div>'
+        '<div class="sb-row">'
+        f'<div class="sb-left"><span class="sb-dot {risk_dot}"></span><span class="sb-label">RiskScorer</span></div>'
+        f'<span class="sb-val">{html.escape(risk_val)}</span>'
+        '</div>'
+        '</div>'
+        '<div class="sb-panel">'
+        '<div class="sb-panel-title">ЛОКАЛЬНІ ДАТАСЕТИ</div>'
+        f'{file_rows}'
+        '</div>'
+        '<div class="sb-panel">'
+        f'<div class="sb-panel-title">{html.escape(page_name.upper())}</div>'
+        f'<div class="sb-hint">{html.escape(hint)}</div>'
+        '</div>'
+    )
+    st.markdown(markup, unsafe_allow_html=True)
+
+
+def get_page_visual(visual_name: str) -> str:
+    """Повернути тематичну анімовану SVG-телеметрію для шапки аналітичної сторінки."""
+    if visual_name == "clusters":
+        return (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 160 160">'
+            '<defs>'
+            '<radialGradient id="clBlue" cx="50%" cy="50%" r="50%">'
+            '<stop offset="0%" stop-color="#3B82F6" stop-opacity="0.34"/>'
+            '<stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>'
+            '</radialGradient>'
+            '<radialGradient id="clEm" cx="50%" cy="50%" r="50%">'
+            '<stop offset="0%" stop-color="#10B981" stop-opacity="0.32"/>'
+            '<stop offset="100%" stop-color="#10B981" stop-opacity="0"/>'
+            '</radialGradient>'
+            '<radialGradient id="clInd" cx="50%" cy="50%" r="50%">'
+            '<stop offset="0%" stop-color="#818CF8" stop-opacity="0.32"/>'
+            '<stop offset="100%" stop-color="#818CF8" stop-opacity="0"/>'
+            '</radialGradient>'
+            '</defs>'
+            '<line x1="40" y1="12" x2="40" y2="148" stroke="rgba(255,255,255,0.05)"/>'
+            '<line x1="80" y1="12" x2="80" y2="148" stroke="rgba(255,255,255,0.05)"/>'
+            '<line x1="120" y1="12" x2="120" y2="148" stroke="rgba(255,255,255,0.05)"/>'
+            '<line x1="12" y1="40" x2="148" y2="40" stroke="rgba(255,255,255,0.05)"/>'
+            '<line x1="12" y1="80" x2="148" y2="80" stroke="rgba(255,255,255,0.05)"/>'
+            '<line x1="12" y1="120" x2="148" y2="120" stroke="rgba(255,255,255,0.05)"/>'
+            '<g style="transform-origin:50px 52px; animation: clusterBreath 4.2s ease-in-out infinite;">'
+            '<circle cx="50" cy="52" r="28" fill="url(#clBlue)" stroke="#3B82F6" stroke-opacity="0.48" stroke-dasharray="3 3"/>'
+            '<circle cx="46" cy="48" r="3.5" fill="#60A5FA"/>'
+            '<circle cx="57" cy="56" r="2.6" fill="#3B82F6"/>'
+            '<circle cx="43" cy="59" r="2.2" fill="#93C5FD" opacity="0.85"/>'
+            '</g>'
+            '<g style="transform-origin:112px 62px; animation: clusterBreath 4.8s ease-in-out infinite 0.7s;">'
+            '<circle cx="112" cy="62" r="24" fill="url(#clEm)" stroke="#10B981" stroke-opacity="0.48" stroke-dasharray="3 3"/>'
+            '<circle cx="110" cy="58" r="3.4" fill="#34D399"/>'
+            '<circle cx="119" cy="66" r="2.4" fill="#10B981"/>'
+            '<circle cx="105" cy="69" r="2.2" fill="#6EE7B7" opacity="0.85"/>'
+            '</g>'
+            '<g style="transform-origin:66px 114px; animation: clusterBreath 5.1s ease-in-out infinite 1.3s;">'
+            '<circle cx="66" cy="114" r="25" fill="url(#clInd)" stroke="#818CF8" stroke-opacity="0.48" stroke-dasharray="3 3"/>'
+            '<circle cx="64" cy="112" r="3.4" fill="#A5B4FC"/>'
+            '<circle cx="74" cy="118" r="2.5" fill="#818CF8"/>'
+            '<circle cx="57" cy="120" r="2.2" fill="#C7D2FE" opacity="0.85"/>'
+            '</g>'
+            '<circle cx="128" cy="124" r="6" fill="none" stroke="#F43F5E" stroke-width="1.3" style="transform-origin:128px 124px; animation: pingRing 2.6s ease-out infinite;"/>'
+            '<circle cx="128" cy="124" r="3.4" fill="#F43F5E"/>'
+            '<circle cx="26" cy="108" r="5" fill="none" stroke="#F59E0B" stroke-width="1.2" style="transform-origin:26px 108px; animation: pingRing 3.2s ease-out infinite 0.9s;"/>'
+            '<circle cx="26" cy="108" r="3" fill="#F59E0B"/>'
+            '<text x="122" y="142" fill="#F43F5E" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700">-1</text>'
+            '</svg>'
+        )
+
+    if visual_name == "sentiment_wave":
+        bars = [
+            (22, 46, 36, "#10B981", "1.9s", "0.0s"),
+            (33, 34, 58, "#10B981", "2.3s", "0.2s"),
+            (44, 42, 42, "#34D399", "1.8s", "0.4s"),
+            (55, 28, 66, "#10B981", "2.5s", "0.1s"),
+            (66, 52, 26, "#60A5FA", "2.2s", "0.5s"),
+            (77, 46, 36, "#818CF8", "2.0s", "0.3s"),
+            (88, 54, 24, "#60A5FA", "2.4s", "0.6s"),
+            (99, 32, 62, "#F43F5E", "2.1s", "0.2s"),
+            (110, 24, 74, "#FB7185", "1.7s", "0.45s"),
+            (121, 38, 50, "#F43F5E", "2.3s", "0.15s"),
+            (132, 48, 34, "#F59E0B", "2.0s", "0.35s"),
+        ]
+        rects = "".join(
+            f'<rect x="{x}" y="{y}" width="6" height="{h}" rx="3" fill="{c}" fill-opacity="0.88" '
+            f'style="transform-origin:{x + 3}px 80px; animation: eqPulse {dur} ease-in-out infinite {delay};"/>'
+            for x, y, h, c, dur, delay in bars
+        )
+        return (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 160 160">'
+            '<line x1="14" y1="80" x2="146" y2="80" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>'
+            '<line x1="14" y1="44" x2="146" y2="44" stroke="rgba(255,255,255,0.05)" stroke-dasharray="3 4"/>'
+            '<line x1="14" y1="116" x2="146" y2="116" stroke="rgba(255,255,255,0.05)" stroke-dasharray="3 4"/>'
+            f'{rects}'
+            '<path d="M14,82 Q40,36 68,80 T116,42 T146,78" fill="none" stroke="#38BDF8" stroke-width="1.8" stroke-opacity="0.82" stroke-dasharray="6 4" style="animation: dashFlow 2.8s linear infinite;"/>'
+            '<text x="18" y="142" fill="#10B981" font-family="JetBrains Mono, monospace" font-size="8" font-weight="700">POS</text>'
+            '<text x="69" y="142" fill="#818CF8" font-family="JetBrains Mono, monospace" font-size="8" font-weight="700">NEU</text>'
+            '<text x="118" y="142" fill="#F43F5E" font-family="JetBrains Mono, monospace" font-size="8" font-weight="700">NEG</text>'
+            '</svg>'
+        )
+
+    if visual_name == "risk_pulse":
+        wave_d = "M12,108 L34,108 L44,98 L54,114 L64,106 L82,106 L94,28 L106,124 L116,96 L128,108 L148,108"
+        return (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 160 160">'
+            '<line x1="12" y1="52" x2="148" y2="52" stroke="#F59E0B" stroke-opacity="0.55" stroke-width="1" stroke-dasharray="4 3"/>'
+            '<line x1="12" y1="80" x2="148" y2="80" stroke="rgba(255,255,255,0.06)"/>'
+            '<line x1="12" y1="108" x2="148" y2="108" stroke="rgba(255,255,255,0.08)"/>'
+            '<line x1="48" y1="18" x2="48" y2="142" stroke="rgba(255,255,255,0.05)"/>'
+            '<line x1="94" y1="18" x2="94" y2="142" stroke="rgba(244,63,94,0.22)" stroke-dasharray="2 3"/>'
+            f'<path d="{wave_d}" fill="none" stroke="rgba(59,130,246,0.26)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path d="{wave_d}" fill="none" stroke="#F43F5E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="240" style="animation: ecgTrace 3.4s ease-in-out infinite;"/>'
+            '<circle cx="94" cy="28" r="7" fill="none" stroke="#F43F5E" stroke-width="1.4" style="transform-origin:94px 28px; animation: pingRing 2.1s ease-out infinite;"/>'
+            '<circle cx="94" cy="28" r="4" fill="#F43F5E"/>'
+            '<text x="16" y="46" fill="#F59E0B" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700">Z&gt;2.0</text>'
+            '</svg>'
+        )
+
+    if visual_name == "benchmark_bars":
+        return (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 160 160">'
+            '<defs>'
+            '<linearGradient id="bmBlue" x1="0%" y1="0%" x2="0%" y2="100%">'
+            '<stop offset="0%" stop-color="#60A5FA"/><stop offset="100%" stop-color="#2563EB" stop-opacity="0.7"/>'
+            '</linearGradient>'
+            '<linearGradient id="bmAmb" x1="0%" y1="0%" x2="0%" y2="100%">'
+            '<stop offset="0%" stop-color="#FBBF24"/><stop offset="100%" stop-color="#D97706" stop-opacity="0.7"/>'
+            '</linearGradient>'
+            '<linearGradient id="bmCrim" x1="0%" y1="0%" x2="0%" y2="100%">'
+            '<stop offset="0%" stop-color="#FB7185"/><stop offset="100%" stop-color="#E11D48" stop-opacity="0.7"/>'
+            '</linearGradient>'
+            '</defs>'
+            '<line x1="18" y1="34" x2="146" y2="34" stroke="#10B981" stroke-opacity="0.55" stroke-width="1" stroke-dasharray="4 3"/>'
+            '<line x1="18" y1="78" x2="146" y2="78" stroke="rgba(255,255,255,0.06)"/>'
+            '<line x1="18" y1="122" x2="146" y2="122" stroke="rgba(255,255,255,0.16)"/>'
+            '<line x1="18" y1="22" x2="18" y2="122" stroke="rgba(255,255,255,0.16)"/>'
+            '<rect x="30" y="38" width="24" height="84" rx="5" fill="url(#bmBlue)" style="animation: barShimmer 2.8s ease-in-out infinite;"/>'
+            '<rect x="70" y="64" width="24" height="58" rx="5" fill="url(#bmAmb)" style="animation: barShimmer 2.8s ease-in-out infinite 0.5s;"/>'
+            '<rect x="110" y="84" width="24" height="38" rx="5" fill="url(#bmCrim)" style="animation: barShimmer 2.8s ease-in-out infinite 1.0s;"/>'
+            '<polyline points="42,38 82,64 122,84" fill="none" stroke="#E4E4E7" stroke-opacity="0.5" stroke-width="1.4" stroke-dasharray="3 3"/>'
+            '<circle cx="42" cy="38" r="6" fill="none" stroke="#60A5FA" stroke-width="1.2" style="transform-origin:42px 38px; animation: pingRing 2.6s ease-out infinite;"/>'
+            '<circle cx="42" cy="38" r="3.2" fill="#FAFAFA"/>'
+            '<text x="31" y="138" fill="#60A5FA" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700">HDB</text>'
+            '<text x="72" y="138" fill="#F59E0B" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700">DBS</text>'
+            '<text x="112" y="138" fill="#F43F5E" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700">KMN</text>'
+            '</svg>'
+        )
+
+    if visual_name == "architecture_nodes":
+        satellites = [
+            (80, 24, "#3B82F6", "S", "0.0s"),
+            (133, 63, "#38BDF8", "O", "0.4s"),
+            (113, 125, "#818CF8", "L", "0.8s"),
+            (47, 125, "#10B981", "I", "1.2s"),
+            (27, 63, "#F59E0B", "D", "1.6s"),
+        ]
+        lines = "".join(
+            f'<line x1="80" y1="80" x2="{x}" y2="{y}" stroke="{c}" stroke-opacity="0.45" stroke-width="1.4" stroke-dasharray="4 3" style="animation: dashFlow 3.2s linear infinite;"/>'
+            for x, y, c, _, _ in satellites
+        )
+        nodes = "".join(
+            f'<circle cx="{x}" cy="{y}" r="11" fill="#111318" stroke="{c}" stroke-width="1.5"/>'
+            f'<circle cx="{x}" cy="{y}" r="14" fill="none" stroke="{c}" stroke-opacity="0.45" style="transform-origin:{x}px {y}px; animation: pingRing 3.6s ease-out infinite {delay};"/>'
+            f'<text x="{x}" y="{y + 3}" text-anchor="middle" fill="#FAFAFA" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700">{lbl}</text>'
+            for x, y, c, lbl, delay in satellites
+        )
+        return (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 160 160">'
+            '<circle cx="80" cy="80" r="56" fill="none" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 5" style="transform-origin:80px 80px; animation: orbitSlow 26s linear infinite;"/>'
+            f'{lines}'
+            f'{nodes}'
+            '<circle cx="80" cy="80" r="17" fill="rgba(59,130,246,0.16)" stroke="#3B82F6" stroke-width="1.6"/>'
+            '<text x="80" y="83" text-anchor="middle" fill="#FAFAFA" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700">CORE</text>'
+            '</svg>'
+        )
+
+    return ""
 
 
 def render_sidebar_brand(seg_ready: bool = False, sent_ready: bool = False) -> None:
@@ -1091,27 +1573,47 @@ def render_page_header(
     kicker: str = "SENTINEL",
     icon_name: str = "activity",
     badges: Optional[Iterable[str]] = None,
+    visual_name: Optional[str] = None,
 ) -> None:
-    """Компактний заголовок аналітичної сторінки, що залишає графіки на першому екрані."""
+    """Компактний заголовок аналітичної сторінки з опціональною анімованою SVG-телеметрією."""
     icon_html = svg_icon(icon_name, size=20, color="#60A5FA")
     badges_html = ""
     if badges:
         pills = "".join(f'<span class="pill-badge">{html.escape(b)}</span>' for b in badges)
-        badges_html = f'<div class="pill-row">{pills}</div>'
+        badges_html = f'<div class="pill-row ph-badges">{pills}</div>'
 
-    markup = (
-        '<div class="page-hdr">'
-        '<div class="ph-left">'
-        f'<div class="ph-icon">{icon_html}</div>'
-        '<div>'
-        f'<div class="ph-kicker">{html.escape(kicker)}</div>'
-        f'<div class="ph-title">{html.escape(title)}</div>'
-        f'<div class="ph-sub">{html.escape(subtitle)}</div>'
-        '</div>'
-        '</div>'
-        f'{badges_html}'
-        '</div>'
-    )
+    visual_svg = get_page_visual(visual_name) if visual_name else ""
+    if visual_svg:
+        markup = (
+            '<div class="page-hdr with-visual">'
+            '<div class="ph-main">'
+            '<div class="ph-left">'
+            f'<div class="ph-icon">{icon_html}</div>'
+            '<div>'
+            f'<div class="ph-kicker">{html.escape(kicker)}</div>'
+            f'<div class="ph-title">{html.escape(title)}</div>'
+            f'<div class="ph-sub">{html.escape(subtitle)}</div>'
+            '</div>'
+            '</div>'
+            f'{badges_html}'
+            '</div>'
+            f'<div class="page-hdr-visual">{visual_svg}</div>'
+            '</div>'
+        )
+    else:
+        markup = (
+            '<div class="page-hdr">'
+            '<div class="ph-left">'
+            f'<div class="ph-icon">{icon_html}</div>'
+            '<div>'
+            f'<div class="ph-kicker">{html.escape(kicker)}</div>'
+            f'<div class="ph-title">{html.escape(title)}</div>'
+            f'<div class="ph-sub">{html.escape(subtitle)}</div>'
+            '</div>'
+            '</div>'
+            f'{badges_html}'
+            '</div>'
+        )
     st.markdown(markup, unsafe_allow_html=True)
 
 

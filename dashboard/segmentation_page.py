@@ -97,6 +97,7 @@ def show_segmentation_page():
         kicker="SENTINEL • CHANNEL SEGMENTATION",
         icon_name="layers",
         badges=["HDBSCAN", "UMAP", "4 режими ознак"],
+        visual_name="clusters",
     )
 
     with st.sidebar:

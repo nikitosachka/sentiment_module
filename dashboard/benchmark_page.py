@@ -91,6 +91,7 @@ def show_benchmark_page():
         kicker="SENTINEL • EXPERIMENTAL BENCHMARK",
         icon_name="scale",
         badges=["HDBSCAN vs K-Means vs DBSCAN", "Ablation Study", "CSV Export"],
+        visual_name="benchmark_bars",
     )
 
     with st.sidebar:

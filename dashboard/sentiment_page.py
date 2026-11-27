@@ -145,6 +145,7 @@ def show_sentiment_page():
         kicker="SENTINEL • NLP SENTIMENT ENGINE",
         icon_name="message",
         badges=["XLM-RoBERTa", "UK / RU / EN", "Batch Inference"],
+        visual_name="sentiment_wave",
     )
 
     with st.sidebar:

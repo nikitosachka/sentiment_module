@@ -84,6 +84,7 @@ def show_risk_page():
         kicker="SENTINEL • RISK & ANOMALY COMMAND",
         icon_name="alert",
         badges=["RiskScorer", "SpikeDetector", "Live Text Check"],
+        visual_name="risk_pulse",
     )
 
     tab1, tab2, tab3 = st.tabs([

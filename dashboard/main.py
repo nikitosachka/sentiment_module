@@ -1,4 +1,5 @@
 # Запуск: streamlit run dashboard/main.py
+import os
 import sys
 from pathlib import Path
 
@@ -16,7 +17,8 @@ from dashboard.theme import (
     render_page_header,
     render_pipeline_flow,
     render_section_header,
-    render_sidebar_brand,
+    render_sidebar_telemetry,
+    render_topbar_header,
 )
 
 st.set_page_config(
@@ -28,7 +30,7 @@ st.set_page_config(
 inject_theme()
 
 # ─────────────────────────────────────────────
-# Навігація
+# Навігація (верхня панель) + розумний сайдбар
 # ─────────────────────────────────────────────
 NAV_OPTIONS = [
     "Огляд системи",
@@ -38,6 +40,19 @@ NAV_OPTIONS = [
     "Бенчмарк і Ablation",
     "Документація",
 ]
+PARAM_PAGES = {"Сегментація каналів", "Аналіз тональності", "Бенчмарк і Ablation"}
+SIDEBAR_HINTS = {
+    "Огляд системи": (
+        "Оберіть потрібний аналітичний модуль у верхній панелі навігації або натисніть кнопку на картці нижче."
+    ),
+    "Моніторинг ризиків": (
+        "Параметри скорингу ризику, Z-score сплесків та Live-перевірки тексту розміщені безпосередньо у вкладках сторінки."
+    ),
+    "Документація": (
+        "Довідкові матеріали, параметри корпусу Zenodo 2015–2024 та принципи архітектури SOLID."
+    ),
+}
+
 st.session_state.setdefault("nav", "Огляд системи")
 
 
@@ -45,19 +60,39 @@ def _go_to(target: str) -> None:
     st.session_state["nav"] = target
 
 
-with st.sidebar:
-    render_sidebar_brand(
-        seg_ready="seg_df" in st.session_state,
-        sent_ready="sent_df" in st.session_state,
-    )
-    page = st.radio(
-        "Розділ",
-        options=NAV_OPTIONS,
-        key="nav",
-        label_visibility="collapsed",
-    )
-    st.divider()
-    st.caption("КНУ ім. Тараса Шевченка • ФІТ • 2026")
+render_topbar_header(
+    seg_ready="seg_df" in st.session_state,
+    sent_ready="sent_df" in st.session_state,
+)
+page = st.segmented_control(
+    "Навігація",
+    options=NAV_OPTIONS,
+    selection_mode="single",
+    required=True,
+    key="nav",
+    width="stretch",
+    label_visibility="collapsed",
+)
+if not page:
+    page = st.session_state.get("nav", NAV_OPTIONS[0])
+
+if page not in PARAM_PAGES:
+    seg_df = st.session_state.get("seg_df")
+    sent_df = st.session_state.get("sent_df")
+    files_status = [
+        ("channels.csv", os.path.exists("data/raw/channels.csv")),
+        ("leiden_clusters.csv", os.path.exists("data/raw/leiden_clusters.csv")),
+        ("post_texts_part_1.csv", os.path.exists("data/raw/post_texts_part_1.csv")),
+    ]
+    with st.sidebar:
+        render_sidebar_telemetry(
+            page_name=page,
+            seg_count=len(seg_df) if seg_df is not None else None,
+            sent_count=len(sent_df) if sent_df is not None else None,
+            risk_ready=("seg_df" in st.session_state) or ("risk_scored_df" in st.session_state),
+            files_status=files_status,
+            hint=SIDEBAR_HINTS.get(page, ""),
+        )
 
 # ─────────────────────────────────────────────
 # СТОРІНКА: Огляд системи
@@ -253,6 +288,7 @@ elif page == "Документація":
         kicker="SENTINEL • SYSTEM SPECIFICATION",
         icon_name="book",
         badges=["Магістерська робота 2026", "SOLID Architecture", "CI Tested (15/15)"],
+        visual_name="architecture_nodes",
     )
 
     c1, c2 = st.columns(2)
