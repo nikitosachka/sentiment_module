@@ -1,3 +1,4 @@
+import importlib.machinery
 import importlib.util
 import sys
 import types
@@ -7,13 +8,15 @@ import pandas as pd
 
 def _import_sentiment_analyzer():
     """Import SentimentAnalyzer, stubbing torch/transformers only if absent in CI."""
-    if importlib.util.find_spec("torch") is None:
+    if "torch" not in sys.modules and importlib.util.find_spec("torch") is None:
         torch_stub = types.ModuleType("torch")
+        torch_stub.__spec__ = importlib.machinery.ModuleSpec("torch", None)
         torch_stub.cuda = types.SimpleNamespace(is_available=lambda: False)
         sys.modules["torch"] = torch_stub
 
-    if importlib.util.find_spec("transformers") is None:
+    if "transformers" not in sys.modules and importlib.util.find_spec("transformers") is None:
         tr_stub = types.ModuleType("transformers")
+        tr_stub.__spec__ = importlib.machinery.ModuleSpec("transformers", None)
         tr_stub.AutoTokenizer = object
         tr_stub.AutoModelForSequenceClassification = object
         tr_stub.pipeline = lambda *args, **kwargs: None
