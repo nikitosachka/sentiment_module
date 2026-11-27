@@ -10,13 +10,17 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-SIDE_COLORS = {
-    "pro-Ukrainian": "#005BBB",
-    "pro-Russian":   "#CC0000",
-    "Neutral":       "#888888",
-    "neutral":       "#888888",
-    "Unknown":       "#CCCCCC",
-}
+from dashboard.theme import (
+    CLUSTER_SEQUENCE,
+    PLOTLY_CONFIG,
+    SIDE_COLORS,
+    inject_theme,
+    render_empty_state,
+    render_kpi_row,
+    render_page_header,
+    render_section_header,
+    style_plotly,
+)
 
 SAMPLE_OPTIONS = {
     "10 000 (швидко)": 10_000,
@@ -35,6 +39,18 @@ FEATURE_MODE_OPTIONS = {
 SEMANTIC_BACKEND_OPTIONS = {
     "TF-IDF + UMAP (швидко)": "tfidf_umap",
     "Multilingual Transformer + UMAP (кешовано)": "transformer_umap",
+}
+
+RADAR_LABELS = {
+    "cyrillic_ratio": "Кирилиця",
+    "uk_ratio": "Укр. мова",
+    "ru_ratio": "Рос. мова",
+    "log_participants": "Аудиторія",
+    "log_about_len": "Опис",
+    "channel_age_years": "Вік",
+    "v_ukraine_ratio": "«в Україні»",
+    "war_vs_svo_ratio": "Війна/СВО",
+    "post_toxic_rate": "Токсичність",
 }
 
 
@@ -75,15 +91,16 @@ def run_clustering(
 
 
 def show_segmentation_page():
-    st.title("🔬 Сегментація каналів")
-    st.caption(
-        "Багаторівнева HDBSCAN-кластеризація Telegram-каналів (`channels.csv`): "
-        "зважені метадані, семантика + UMAP та поведінкові ознаки постів."
+    render_page_header(
+        title="Сегментація Telegram-каналів (HDBSCAN + UMAP)",
+        subtitle="Щільнісна кластеризація нерозміченого корпусу channels.csv із виділенням шумових аномалій (-1).",
+        kicker="SENTINEL • CHANNEL SEGMENTATION",
+        icon_name="layers",
+        badges=["HDBSCAN", "UMAP", "4 режими ознак"],
     )
 
-    # Sidebar
     with st.sidebar:
-        st.subheader("Джерела та параметри HDBSCAN")
+        st.subheader("Параметри HDBSCAN")
         channels_path = st.text_input(
             "Файл каналів (channels.csv)",
             value="data/raw/channels.csv",
@@ -130,9 +147,9 @@ def show_segmentation_page():
                 value="data/raw/post_texts_part_1.csv",
             )
             if os.path.exists(posts_path) or os.path.exists("data/processed/channel_post_features.csv"):
-                st.caption("✅ Поведінкові дані постів знайдено")
+                st.caption("Поведінкові дані постів знайдено.")
             else:
-                st.caption("⚠️ Файл постів не знайдено — буде використано режим `semantic_umap`")
+                st.caption("Файл постів не знайдено — fallback у semantic_umap.")
 
         min_cluster_size = st.slider(
             "Мін. розмір кластера (min_cluster_size)", 30, 500, 150, step=10
@@ -144,11 +161,15 @@ def show_segmentation_page():
             "Метод вибору кластерів", ["eom", "leaf"], index=0
         )
         run_btn = st.button(
-            "🔄 Запустити кластеризацію", type="primary", use_container_width=True
+            "Запустити кластеризацію", type="primary", width="stretch"
         )
 
     if not os.path.exists(channels_path):
-        st.warning(f"Файл не знайдено: {channels_path}")
+        render_empty_state(
+            "database",
+            "Файл даних не знайдено",
+            f"Перевірте шлях до датасету каналів: {channels_path}",
+        )
         st.stop()
 
     if run_btn:
@@ -168,10 +189,14 @@ def show_segmentation_page():
         st.session_state["seg_profiles"] = profiles
         st.session_state["seg_metrics"] = metrics
         st.session_state["seg_val_report"] = val_report
-        st.success(f"✅ Сегментовано {len(df):,} каналів (режим: `{feature_mode}`)")
+        st.success(f"Сегментовано {len(df):,} каналів (режим: {feature_mode}).")
 
     if "seg_df" not in st.session_state:
-        st.info("👈 Налаштуйте параметри і натисніть **Запустити кластеризацію**")
+        render_empty_state(
+            "layers",
+            "Готово до запуску сегментації",
+            "Оберіть режим ознак і гіперпараметри HDBSCAN у бічній панелі та натисніть «Запустити кластеризацію».",
+        )
         st.stop()
 
     df = st.session_state["seg_df"]
@@ -180,36 +205,37 @@ def show_segmentation_page():
     val_report = st.session_state.get("seg_val_report", pd.DataFrame())
 
     # ── KPI ──────────────────────────────────
-    st.subheader("Загальна статистика")
+    render_section_header("Загальна статистика", f"Режим: {metrics.get('feature_mode', '—')}", icon_name="chart")
     n_clusters = int(df.loc[df["cluster_own"] != -1, "cluster_own"].nunique())
     n_noise = int((df["cluster_own"] == -1).sum())
     noise_pct = (n_noise / len(df) * 100) if len(df) else 0.0
     sil = metrics.get("Silhouette")
 
-    k1, k2, k3, k4 = st.columns(4)
-    k1.metric("📡 Каналів",           f"{len(df):,}")
-    k2.metric("🔢 Кластерів HDBSCAN", f"{n_clusters}")
-    k3.metric("⚠️ Аномалії / Шум",    f"{n_noise:,} ({noise_pct:.1f}%)")
-    k4.metric("📏 Silhouette (без шуму)", f"{sil}" if sil is not None else "—")
+    render_kpi_row([
+        {"label": "Проаналізовано каналів", "value": f"{len(df):,}", "accent": "blue", "icon": "database"},
+        {"label": "Кластерів HDBSCAN", "value": f"{n_clusters}", "sub": "без фіксованого k", "accent": "indigo", "icon": "layers"},
+        {"label": "Аномалії / Шум (-1)", "value": f"{n_noise:,}", "sub": f"{noise_pct:.1f}% вибірки", "accent": "orange", "icon": "alert"},
+        {"label": "Silhouette (без шуму)", "value": f"{sil}" if sil is not None else "—", "sub": "внутрішня компактність", "accent": "emerald", "icon": "check"},
+    ])
 
     if metrics.get("n_matched", 0) > 0:
-        st.caption(
-            f"Зовнішня валідація на перетині з Leiden (режим `{metrics.get('feature_mode', '—')}`, "
-            f"ознаки постів: {'так' if metrics.get('posts_used') else 'ні'})"
+        render_section_header(
+            "Зовнішня валідація проти еталону Leiden",
+            f"ознаки постів: {'так' if metrics.get('posts_used') else 'ні'}",
+            icon_name="radar",
         )
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("🔗 Збіг із Leiden", f"{metrics['n_matched']:,}")
-        m2.metric("🎯 Purity (чистота)", f"{metrics.get('Purity', '—')}")
-        m3.metric("📐 ARI (кластери)", f"{metrics.get('ARI', '—')}")
-        m4.metric("📐 NMI (кластери)", f"{metrics.get('NMI', '—')}")
-
-    st.divider()
+        render_kpi_row([
+            {"label": "Збіг із Leiden", "value": f"{metrics['n_matched']:,}", "sub": "каналів на перетині", "accent": "cyan", "icon": "database"},
+            {"label": "Purity (чистота)", "value": f"{metrics.get('Purity', '—')}", "sub": "точність домінантного табору", "accent": "emerald", "icon": "check"},
+            {"label": "ARI (кластери)", "value": f"{metrics.get('ARI', '—')}", "sub": "Adjusted Rand Index", "accent": "blue", "icon": "radar"},
+            {"label": "NMI (кластери)", "value": f"{metrics.get('NMI', '—')}", "sub": "Normalized Mutual Info", "accent": "amber", "icon": "chart"},
+        ])
 
     # ── ГРАФІКИ РОЗПОДІЛУ ────────────────────
+    render_section_header("Структура та зіставлення кластерів", icon_name="chart")
     col1, col2 = st.columns(2)
 
     with col1:
-        st.subheader("Розподіл по кластерах HDBSCAN")
         cluster_counts = df["cluster_name"].value_counts().reset_index()
         cluster_counts.columns = ["cluster", "count"]
         fig1 = px.bar(
@@ -217,21 +243,17 @@ def show_segmentation_page():
             x="count",
             y="cluster",
             orientation="h",
-            height=360,
             color="cluster",
+            color_discrete_sequence=CLUSTER_SEQUENCE,
+            title="Розподіл каналів по кластерах HDBSCAN",
             labels={"cluster": "Кластер", "count": "Каналів"},
         )
-        fig1.update_layout(
-            plot_bgcolor="rgba(0,0,0,0)",
-            yaxis={"categoryorder": "total ascending"},
-            showlegend=False,
-            margin=dict(t=20, b=20),
-        )
-        st.plotly_chart(fig1, use_container_width=True)
+        fig1.update_layout(yaxis={"categoryorder": "total ascending"})
+        style_plotly(fig1, height=380, showlegend=False)
+        st.plotly_chart(fig1, width="stretch", config=PLOTLY_CONFIG)
 
     with col2:
         if not val_report.empty:
-            st.subheader("Зіставлення з мітками Leiden")
             fig2 = px.bar(
                 val_report,
                 x="count",
@@ -240,64 +262,55 @@ def show_segmentation_page():
                 color_discrete_map=SIDE_COLORS,
                 orientation="h",
                 barmode="stack",
-                height=360,
+                title="Зіставлення з еталонними мітками Leiden",
                 labels={
                     "cluster_name": "Кластер HDBSCAN",
                     "count": "Каналів на перетині",
                     "leiden_side": "Сторона (Leiden)",
                 },
             )
-            fig2.update_layout(
-                plot_bgcolor="rgba(0,0,0,0)",
-                yaxis={"categoryorder": "total ascending"},
-                margin=dict(t=20, b=20),
-            )
-            st.plotly_chart(fig2, use_container_width=True)
+            fig2.update_layout(yaxis={"categoryorder": "total ascending"})
+            style_plotly(fig2, height=380)
+            st.plotly_chart(fig2, width="stretch", config=PLOTLY_CONFIG)
         elif "median_participants" in profiles.columns:
-            st.subheader("Медіана підписників по кластерах")
             fig2 = px.bar(
                 profiles,
                 x="median_participants",
                 y="cluster_name",
                 orientation="h",
-                height=360,
                 color="cluster_name",
+                color_discrete_sequence=CLUSTER_SEQUENCE,
+                title="Медіана підписників по кластерах",
                 labels={
                     "cluster_name": "Кластер",
                     "median_participants": "Медіана підписників",
                 },
             )
-            fig2.update_layout(
-                plot_bgcolor="rgba(0,0,0,0)",
-                yaxis={"categoryorder": "total ascending"},
-                showlegend=False,
-                margin=dict(t=20, b=20),
-            )
-            st.plotly_chart(fig2, use_container_width=True)
-
-    st.divider()
+            fig2.update_layout(yaxis={"categoryorder": "total ascending"})
+            style_plotly(fig2, height=380, showlegend=False)
+            st.plotly_chart(fig2, width="stretch", config=PLOTLY_CONFIG)
 
     # ── КАРТА 2D (UMAP / PCA) ────────────────
     has_umap = "umap_x" in df.columns and "umap_y" in df.columns
-    if has_umap:
-        proj_choice = st.radio(
-            "Проєкція карти каналів",
-            ["UMAP 2D", "PCA 2D"],
-            horizontal=True,
-        )
-    else:
-        proj_choice = "PCA 2D"
-
+    proj_choice = (
+        st.radio("Проєкція карти каналів", ["UMAP 2D", "PCA 2D"], horizontal=True)
+        if has_umap
+        else "PCA 2D"
+    )
     x_coord = "umap_x" if proj_choice == "UMAP 2D" and has_umap else "pca_x"
     y_coord = "umap_y" if proj_choice == "UMAP 2D" and has_umap else "pca_y"
-    st.subheader(f"🗺️ Карта каналів ({proj_choice})")
+
+    render_section_header(
+        f"Карта каналів ({proj_choice})",
+        "Наведіть на точку для деталей каналу",
+        icon_name="radar",
+    )
 
     if len(df) > 10_000:
         plot_df = df.sample(n=10_000, random_state=42)
-        st.caption("Показано випадкову вибірку 10 000 точок для плавної візуалізації. Колір = кластер HDBSCAN")
+        st.caption("Показано випадкову вибірку 10 000 точок для плавної візуалізації.")
     else:
         plot_df = df
-        st.caption("Кожна точка — один канал із channels.csv. Колір = кластер HDBSCAN")
 
     hover_cols = [
         c for c in ["title", "username", "participants_count", "cluster_prob", "leiden_side"]
@@ -308,21 +321,17 @@ def show_segmentation_page():
         x=x_coord,
         y=y_coord,
         color="cluster_name",
+        color_discrete_sequence=CLUSTER_SEQUENCE,
         hover_data=hover_cols or None,
         labels={x_coord: f"{proj_choice.split()[0]} 1", y_coord: f"{proj_choice.split()[0]} 2", "cluster_name": "Кластер"},
-        height=460,
-        opacity=0.72,
+        opacity=0.80,
     )
-    fig_scatter.update_traces(marker=dict(size=6))
-    fig_scatter.update_layout(plot_bgcolor="rgba(0,0,0,0)", margin=dict(t=20, b=20))
-    st.plotly_chart(fig_scatter, use_container_width=True)
-
-    st.divider()
+    fig_scatter.update_traces(marker=dict(size=6, line=dict(width=0.35, color="#09090B")))
+    style_plotly(fig_scatter, height=470)
+    st.plotly_chart(fig_scatter, width="stretch", config=PLOTLY_CONFIG)
 
     # ── ПРОФІЛІ КЛАСТЕРІВ (RADAR) ─────────────
-    st.subheader("🧬 Профілі кластерів")
-    st.caption("Середні значення ознак по кластерах — чим відрізняються виявлені сегменти")
-
+    render_section_header("Профілі кластерів", "Порівняння нормованих ознак", icon_name="activity")
     feature_cols = [
         c for c in [
             "cyrillic_ratio", "uk_ratio", "ru_ratio",
@@ -333,12 +342,8 @@ def show_segmentation_page():
     ]
 
     if feature_cols:
+        theta_labels = [RADAR_LABELS.get(f, f) for f in feature_cols]
         fig_radar = go.Figure()
-        colors = [
-            "#005BBB", "#CC0000", "#2ECC71", "#F39C12",
-            "#9B59B6", "#1ABC9C", "#E67E22", "#34495E", "#7F8C8D", "#16A085",
-        ]
-
         for i, row in profiles.iterrows():
             name = row.get("cluster_name", f"Кластер {row['cluster_own']}")
             values = [float(row[f]) for f in feature_cols]
@@ -350,26 +355,32 @@ def show_segmentation_page():
 
             fig_radar.add_trace(go.Scatterpolar(
                 r=values_norm,
-                theta=feature_cols + [feature_cols[0]],
+                theta=theta_labels + [theta_labels[0]],
                 fill="toself",
                 name=name,
-                line_color=colors[i % len(colors)],
-                opacity=0.55,
+                line=dict(color=CLUSTER_SEQUENCE[i % len(CLUSTER_SEQUENCE)], width=2),
+                opacity=0.58,
             ))
 
         fig_radar.update_layout(
-            polar=dict(radialaxis=dict(visible=True, range=[0, 1])),
-            height=420,
-            margin=dict(t=40, b=20),
-            legend_title="Кластер",
+            polar=dict(
+                bgcolor="rgba(17, 19, 24, 0.55)",
+                radialaxis=dict(visible=True, range=[0, 1], gridcolor="rgba(255, 255, 255, 0.12)"),
+                angularaxis=dict(gridcolor="rgba(255, 255, 255, 0.12)"),
+            ),
+            legend=dict(
+                orientation="h",
+                yanchor="top",
+                y=-0.16,
+                xanchor="center",
+                x=0.5,
+            ),
         )
-        st.plotly_chart(fig_radar, use_container_width=True)
-
-    st.divider()
+        style_plotly(fig_radar, height=470, margin={"t": 36, "b": 78, "l": 45, "r": 45})
+        st.plotly_chart(fig_radar, width="stretch", config=PLOTLY_CONFIG)
 
     # ── ТАБЛИЦЯ ──────────────────────────────
-    st.subheader("Дані каналів")
-
+    render_section_header("Реєстр сегментованих каналів", icon_name="table")
     col_a, col_b = st.columns(2)
     with col_a:
         cluster_filter = st.selectbox(
@@ -406,7 +417,7 @@ def show_segmentation_page():
 
     st.dataframe(
         filtered[display_cols].head(max_rows).reset_index(drop=True),
-        use_container_width=True,
+        width="stretch",
         height=400,
     )
 
@@ -417,4 +428,5 @@ if __name__ == "__main__":
         page_icon="🔬",
         layout="wide",
     )
+    inject_theme()
     show_segmentation_page()

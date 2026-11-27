@@ -9,6 +9,18 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+from dashboard.theme import (
+    ALGO_COLORS,
+    CLUSTER_SEQUENCE,
+    PLOTLY_CONFIG,
+    inject_theme,
+    render_empty_state,
+    render_kpi_row,
+    render_page_header,
+    render_section_header,
+    style_plotly,
+)
+
 BENCHMARK_SAMPLES = {
     "10 000 (рекомендовано)": 10_000,
     "5 000 (миттєво)": 5_000,
@@ -73,10 +85,12 @@ def execute_ablation(
 
 
 def show_benchmark_page():
-    st.title("⚖️ Бенчмарк кластеризації та Ablation Study")
-    st.caption(
-        "Порівняння **HDBSCAN**, **K-Means** і **DBSCAN** на однаковій матриці ознак `channels.csv` "
-        "та оцінка впливу інженерії ознак (Weighted → UMAP → Поведінка постів)."
+    render_page_header(
+        title="Бенчмарк кластеризації та Ablation Study",
+        subtitle="Порівняння HDBSCAN, K-Means і DBSCAN на матриці channels.csv та оцінка еволюції шарів ознак.",
+        kicker="SENTINEL • EXPERIMENTAL BENCHMARK",
+        icon_name="scale",
+        badges=["HDBSCAN vs K-Means vs DBSCAN", "Ablation Study", "CSV Export"],
     )
 
     with st.sidebar:
@@ -97,17 +111,17 @@ def show_benchmark_page():
         min_samples = st.slider("Щільнісні: min_samples", 5, 50, 15, step=5)
 
     if not os.path.exists(channels_path):
-        st.warning(f"Файл не знайдено: {channels_path}")
+        render_empty_state("database", "Файл не знайдено", f"Перевірте шлях: {channels_path}")
         st.stop()
 
     tab1, tab2 = st.tabs([
-        "⚖️ HDBSCAN vs K-Means vs DBSCAN",
-        "🔬 Ablation Study (еволюція ознак)",
+        "HDBSCAN vs K-Means vs DBSCAN",
+        "Ablation Study (еволюція ознак)",
     ])
 
     # ── TAB 1: 3-Algorithm Benchmark ──────────────────────────────────
     with tab1:
-        if st.button("▶ Запустити бенчмарк алгоритмів", type="primary"):
+        if st.button("Запустити бенчмарк алгоритмів", type="primary"):
             results_df, scatter_dfs = execute_benchmark(
                 channels_path, validation_path, sample_size,
                 kmeans_k, dbscan_eps, hdb_mcs, min_samples, feature_mode,
@@ -116,26 +130,31 @@ def show_benchmark_page():
             st.session_state["bm_scatter"] = scatter_dfs
 
         if "bm_results" not in st.session_state:
-            st.info("👈 Натисніть **Запустити бенчмарк алгоритмів** для порівняння HDBSCAN, K-Means та DBSCAN.")
+            render_empty_state(
+                "scale",
+                "Порівняльний експеримент готовий",
+                "Натисніть «Запустити бенчмарк алгоритмів» для порівняння HDBSCAN, K-Means та DBSCAN.",
+            )
         else:
             results_df = st.session_state["bm_results"]
             scatter_dfs = st.session_state["bm_scatter"]
 
-            k1, k2, k3 = st.columns(3)
+            kpi_items = []
             if "ARI" in results_df.columns and results_df["ARI"].notna().any():
                 best_ari_row = results_df.loc[results_df["ARI"].idxmax()]
                 best_nmi_row = results_df.loc[results_df["NMI"].idxmax()]
-                k1.metric("🏆 Лідер за ARI", str(best_ari_row["Algorithm"]), f"ARI = {best_ari_row['ARI']}")
-                k2.metric("🏆 Лідер за NMI", str(best_nmi_row["Algorithm"]), f"NMI = {best_nmi_row['NMI']}")
+                kpi_items.append({"label": "Лідер за ARI", "value": str(best_ari_row["Algorithm"]), "sub": f"ARI = {best_ari_row['ARI']}", "accent": "blue", "icon": "radar"})
+                kpi_items.append({"label": "Лідер за NMI", "value": str(best_nmi_row["Algorithm"]), "sub": f"NMI = {best_nmi_row['NMI']}", "accent": "indigo", "icon": "chart"})
             if "Silhouette" in results_df.columns and results_df["Silhouette"].notna().any():
                 best_sil_row = results_df.loc[results_df["Silhouette"].idxmax()]
-                k3.metric("📏 Лідер за Silhouette", str(best_sil_row["Algorithm"]), f"{best_sil_row['Silhouette']}")
+                kpi_items.append({"label": "Лідер за Silhouette", "value": str(best_sil_row["Algorithm"]), "sub": f"{best_sil_row['Silhouette']}", "accent": "emerald", "icon": "check"})
+            if kpi_items:
+                render_kpi_row(kpi_items)
 
-            st.divider()
-            st.subheader("Таблиця порівняльних метрик")
-            st.dataframe(results_df, use_container_width=True)
+            render_section_header("Таблиця порівняльних метрик", icon_name="table")
+            st.dataframe(results_df, width="stretch")
             st.download_button(
-                "⬇️ Експортувати таблицю для магістерської (CSV)",
+                "Експортувати таблицю для магістерської (CSV)",
                 data=results_df.to_csv(index=False).encode("utf-8"),
                 file_name="clustering_benchmark.csv",
                 mime="text/csv",
@@ -143,7 +162,7 @@ def show_benchmark_page():
 
             metric_cols = [c for c in ["ARI", "NMI", "Purity", "Silhouette"] if c in results_df.columns]
             if metric_cols:
-                st.subheader("Візуальне порівняння метрик якості")
+                render_section_header("Візуальне порівняння метрик якості", icon_name="chart")
                 melted = results_df.melt(
                     id_vars=["Algorithm"],
                     value_vars=metric_cols,
@@ -157,15 +176,15 @@ def show_benchmark_page():
                     color="Algorithm",
                     barmode="group",
                     text="Значення",
-                    height=380,
-                    color_discrete_map={"HDBSCAN": "#005BBB", "K-Means": "#CC0000", "DBSCAN": "#F39C12"},
+                    color_discrete_map=ALGO_COLORS,
                 )
-                fig_bar.update_traces(texttemplate="%{text:.3f}", textposition="outside")
-                fig_bar.update_layout(plot_bgcolor="rgba(0,0,0,0)", margin=dict(t=30, b=20))
-                st.plotly_chart(fig_bar, use_container_width=True)
+                fig_bar.update_traces(texttemplate="%{text:.3f}", textposition="outside", cliponaxis=False)
+                style_plotly(fig_bar, height=400)
+                if not melted.empty:
+                    fig_bar.update_yaxes(range=[0, max(float(melted["Значення"].max()) * 1.16, 0.1)])
+                st.plotly_chart(fig_bar, width="stretch", config=PLOTLY_CONFIG)
 
-            st.divider()
-            st.subheader("🗺️ Порівняння розбиття каналів у просторі PCA 2D")
+            render_section_header("Порівняння розбиття у просторі PCA 2D", icon_name="radar")
             cols = st.columns(len(scatter_dfs))
             for col, (algo_name, s_df) in zip(cols, scatter_dfs.items()):
                 with col:
@@ -175,26 +194,22 @@ def show_benchmark_page():
                         x="pca_x",
                         y="pca_y",
                         color="cluster_label",
+                        color_discrete_sequence=CLUSTER_SEQUENCE,
                         hover_data=["title"],
-                        height=360,
-                        opacity=0.68,
+                        opacity=0.75,
                         labels={"pca_x": "PCA 1", "pca_y": "PCA 2", "cluster_label": "Кластер"},
                     )
                     fig_sc.update_traces(marker=dict(size=4))
-                    fig_sc.update_layout(
-                        plot_bgcolor="rgba(0,0,0,0)",
-                        showlegend=False,
-                        margin=dict(t=10, b=10, l=10, r=10),
-                    )
-                    st.plotly_chart(fig_sc, use_container_width=True)
+                    style_plotly(fig_sc, height=360, showlegend=False, margin={"t": 14, "b": 14, "l": 10, "r": 10})
+                    st.plotly_chart(fig_sc, width="stretch", config=PLOTLY_CONFIG)
 
     # ── TAB 2: Ablation Study ─────────────────────────────────────────
     with tab2:
         st.caption(
-            "Покрокове порівняння режимів HDBSCAN: `baseline` (6 рівних ознак) → "
-            "`weighted` (відбір + ваги) → `semantic_umap` (TF-IDF + UMAP) [→ `full_posts` за наявності постів]."
+            "Покрокове порівняння режимів HDBSCAN: baseline (6 рівних ознак) → "
+            "weighted (відбір + ваги) → semantic_umap (TF-IDF + UMAP) [→ full_posts за наявності постів]."
         )
-        if st.button("▶ Запустити Ablation Study", type="primary"):
+        if st.button("Запустити Ablation Study", type="primary"):
             ablation_df = execute_ablation(
                 channels_path, validation_path, posts_path,
                 sample_size, hdb_mcs, min_samples,
@@ -202,12 +217,16 @@ def show_benchmark_page():
             st.session_state["bm_ablation"] = ablation_df
 
         if "bm_ablation" not in st.session_state:
-            st.info("Натисніть **Запустити Ablation Study**, щоб оцінити приріст метрик від кожного шару ознак.")
+            render_empty_state(
+                "sparkles",
+                "Ablation Study готовий до запуску",
+                "Натисніть «Запустити Ablation Study», щоб оцінити приріст метрик від кожного шару ознак.",
+            )
         else:
             ablation_df = st.session_state["bm_ablation"]
-            st.dataframe(ablation_df, use_container_width=True)
+            st.dataframe(ablation_df, width="stretch")
             st.download_button(
-                "⬇️ Експортувати Ablation Study (CSV)",
+                "Експортувати Ablation Study (CSV)",
                 data=ablation_df.to_csv(index=False).encode("utf-8"),
                 file_name="ablation_study_hdbscan.csv",
                 mime="text/csv",
@@ -228,14 +247,17 @@ def show_benchmark_page():
                     color="Метрика",
                     barmode="group",
                     text="Значення",
-                    height=390,
+                    color_discrete_sequence=CLUSTER_SEQUENCE,
                     labels={"Mode": "Режим ознак"},
                 )
-                fig_ab.update_traces(texttemplate="%{text:.3f}", textposition="outside")
-                fig_ab.update_layout(plot_bgcolor="rgba(0,0,0,0)", margin=dict(t=30, b=20))
-                st.plotly_chart(fig_ab, use_container_width=True)
+                fig_ab.update_traces(texttemplate="%{text:.3f}", textposition="outside", cliponaxis=False)
+                style_plotly(fig_ab, height=410)
+                if not melted_ab.empty:
+                    fig_ab.update_yaxes(range=[0, max(float(melted_ab["Значення"].max()) * 1.16, 0.1)])
+                st.plotly_chart(fig_ab, width="stretch", config=PLOTLY_CONFIG)
 
 
 if __name__ == "__main__":
     st.set_page_config(page_title="Бенчмарк кластеризації", page_icon="⚖️", layout="wide")
+    inject_theme()
     show_benchmark_page()

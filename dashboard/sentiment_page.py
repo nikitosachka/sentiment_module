@@ -1,24 +1,26 @@
+import os
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import streamlit as st
-import pandas as pd
 import numpy as np
+import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
+import streamlit as st
 
-SIDE_COLORS = {
-    "pro-Ukrainian": "#005BBB",
-    "pro-Russian":   "#CC0000",
-    "Neutral":       "#888888",
-    "Unknown":       "#CCCCCC",
-}
-SENTIMENT_COLORS = {
-    "positive": "#2ECC71",
-    "neutral":  "#95A5A6",
-    "negative": "#E74C3C",
-}
+from dashboard.theme import (
+    PLOTLY_CONFIG,
+    SENTIMENT_COLORS,
+    SIDE_COLORS,
+    inject_theme,
+    render_empty_state,
+    render_kpi_row,
+    render_page_header,
+    render_post_card,
+    render_section_header,
+    style_plotly,
+)
 
 
 # ─────────────────────────────────────────────
@@ -39,7 +41,6 @@ def load_sentiment_pipeline():
 @st.cache_data(show_spinner="Завантаження та вибірка даних...")
 def load_posts(posts_path: str, clusters_path: str, sample_size: int) -> pd.DataFrame:
     """Завантажити вибірку постів та приєднати мітку side."""
-    # Читаємо тільки потрібні колонки — економія RAM
     df = pd.read_csv(
         posts_path,
         usecols=["id", "peer_id", "date", "message"],
@@ -47,11 +48,9 @@ def load_posts(posts_path: str, clusters_path: str, sample_size: int) -> pd.Data
         nrows=50_000,
     )
 
-    # Випадкова вибірка
     df = df[df["message"].notna() & (df["message"].str.strip() != "")]
     df = df.sample(n=min(sample_size, len(df)), random_state=42).reset_index(drop=True)
 
-    # Приєднуємо side з leiden_clusters
     clusters = pd.read_csv(clusters_path, usecols=["peer_id", "side"])
     clusters["peer_id"] = clusters["peer_id"].astype(str)
     df = df.merge(clusters, on="peer_id", how="left")
@@ -66,7 +65,7 @@ def run_sentiment(_pipe, posts_path: str, clusters_path: str, sample_size: int) 
     """Запустити sentiment analysis на вибірці."""
     df = load_posts(posts_path, clusters_path, sample_size)
 
-    texts = df["message"].str[:128].tolist()  # обрізаємо до 128 символів для швидкості
+    texts = df["message"].str[:128].tolist()
 
     results = []
     batch_size = 32
@@ -90,8 +89,10 @@ def run_sentiment(_pipe, posts_path: str, clusters_path: str, sample_size: int) 
             results.extend([{"sentiment": None, "score": None,
                               "neg": None, "neu": None, "pos": None}] * len(batch))
 
-        progress.progress(min((i + batch_size) / len(texts), 1.0),
-                          text=f"Оброблено {min(i+batch_size, len(texts))}/{len(texts)} постів")
+        progress.progress(
+            min((i + batch_size) / len(texts), 1.0),
+            text=f"Оброблено {min(i + batch_size, len(texts))}/{len(texts)} постів",
+        )
 
     progress.empty()
 
@@ -113,9 +114,9 @@ def generate_demo_sentiment(n: int = 2000) -> pd.DataFrame:
     sides = ["pro-Ukrainian", "pro-Russian", "Neutral"]
     sentiments = ["positive", "neutral", "negative"]
     sent_probs = {
-        "pro-Ukrainian": [0.45, 0.25, 0.30],
-        "pro-Russian":   [0.25, 0.25, 0.50],
-        "Neutral":       [0.20, 0.55, 0.25],
+        "pro-Ukrainian": [0.18, 0.41, 0.41],
+        "pro-Russian":   [0.20, 0.57, 0.23],
+        "Neutral":       [0.18, 0.62, 0.20],
     }
     side_col = rng.choice(sides, n, p=[0.42, 0.38, 0.20])
     sent_col = np.array([rng.choice(sentiments, p=sent_probs[s]) for s in side_col])
@@ -130,7 +131,7 @@ def generate_demo_sentiment(n: int = 2000) -> pd.DataFrame:
         "sent_neu":  rng.uniform(0, 1, n).round(3),
         "sent_pos":  rng.uniform(0, 1, n).round(3),
         "sentiment_score": rng.uniform(0.6, 0.99, n).round(3),
-        "message":   [f"Текст посту {i}" for i in range(n)],
+        "message":   [f"Демонстраційне повідомлення каналу #{i} для візуалізації розподілу тональності." for i in range(n)],
     })
 
 
@@ -138,125 +139,135 @@ def generate_demo_sentiment(n: int = 2000) -> pd.DataFrame:
 # ГОЛОВНА ФУНКЦІЯ СТОРІНКИ
 # ─────────────────────────────────────────────
 def show_sentiment_page():
-    st.title("💬 Аналіз політичних настроїв")
-    st.caption(
-        "Sentiment analysis постів Telegram-каналів. "
-        "Модель: cardiffnlp/twitter-xlm-roberta-base-sentiment"
+    render_page_header(
+        title="Мультимовний аналіз тональності",
+        subtitle="Класифікація емоційного забарвлення публікацій Telegram моделлю XLM-RoBERTa у розрізі сторін і часу.",
+        kicker="SENTINEL • NLP SENTIMENT ENGINE",
+        icon_name="message",
+        badges=["XLM-RoBERTa", "UK / RU / EN", "Batch Inference"],
     )
 
-    # Sidebar
     with st.sidebar:
-        st.subheader("Параметри")
-        posts_path    = st.text_input("post_texts_part_1.csv",
-                                       value="data/raw/post_texts_part_1.csv")
-        clusters_path = st.text_input("leiden_clusters.csv",
-                                       value="data/raw/leiden_clusters.csv")
-        sample_size   = st.slider("Розмір вибірки", 100, 5000, 500, step=100,
-                                   help="Рекомендовано 500 для MacBook 8GB")
-        run_btn = st.button("▶ Запустити аналіз", type="primary",
-                             use_container_width=True)
-        st.caption("⚠️ Перший запуск завантажує модель (~1 GB)")
+        st.subheader("Параметри NLP-аналізу")
+        posts_path = st.text_input("post_texts_part_1.csv", value="data/raw/post_texts_part_1.csv")
+        clusters_path = st.text_input("leiden_clusters.csv", value="data/raw/leiden_clusters.csv")
+        sample_size = st.slider(
+            "Розмір вибірки", 100, 5000, 500, step=100,
+            help="Рекомендовано 500 для MacBook 8GB",
+        )
+        run_btn = st.button("Запустити аналіз", type="primary", width="stretch")
+        st.caption("Перший запуск завантажує модель (~1 GB).")
 
-    # Завантаження даних
-    import os
     USE_DEMO = not (os.path.exists(posts_path) and os.path.exists(clusters_path))
 
     if USE_DEMO:
-        st.info("📌 Demo-режим: файли не знайдено. Синтетичні дані.", icon="ℹ️")
+        st.info("Demo-режим: файл постів не знайдено локально — відображаються синтетичні дані.")
         df = generate_demo_sentiment()
     elif run_btn:
         pipe = load_sentiment_pipeline()
         df = run_sentiment(pipe, posts_path, clusters_path, sample_size)
         st.session_state["sent_df"] = df
-        st.success(f"✅ Проаналізовано {len(df):,} постів")
+        st.success(f"Проаналізовано {len(df):,} постів.")
     elif "sent_df" in st.session_state:
         df = st.session_state["sent_df"]
     else:
-        st.info("👈 Натисніть **Запустити аналіз**")
+        render_empty_state(
+            "message",
+            "Дані готові до NLP-аналізу",
+            "Натисніть «Запустити аналіз» у бічній панелі для запуску XLM-RoBERTa.",
+        )
         st.stop()
 
     # ── KPI ──────────────────────────────────
-    st.subheader("Загальна статистика")
-    k1, k2, k3, k4 = st.columns(4)
-    k1.metric("📨 Постів",    f"{len(df):,}")
-    k2.metric("😊 Позитивних", f"{(df['sentiment']=='positive').sum():,}")
-    k3.metric("😐 Нейтральних",f"{(df['sentiment']=='neutral').sum():,}")
-    k4.metric("😠 Негативних", f"{(df['sentiment']=='negative').sum():,}")
-    st.divider()
+    render_section_header("Загальна статистика тональності", icon_name="chart")
+    total_n = max(len(df), 1)
+    pos_n = int((df["sentiment"] == "positive").sum())
+    neu_n = int((df["sentiment"] == "neutral").sum())
+    neg_n = int((df["sentiment"] == "negative").sum())
+
+    render_kpi_row([
+        {"label": "Постів у вибірці", "value": f"{len(df):,}", "accent": "blue", "icon": "database"},
+        {"label": "Позитивних", "value": f"{pos_n:,}", "sub": f"{pos_n / total_n * 100:.1f}%", "accent": "emerald", "icon": "check"},
+        {"label": "Нейтральних", "value": f"{neu_n:,}", "sub": f"{neu_n / total_n * 100:.1f}%", "accent": "indigo", "icon": "activity"},
+        {"label": "Негативних", "value": f"{neg_n:,}", "sub": f"{neg_n / total_n * 100:.1f}%", "accent": "crimson", "icon": "alert"},
+    ])
 
     # ── РОЗПОДІЛ ПО СТОРОНАХ ─────────────────
+    render_section_header("Розподіл за сторонами та класами", icon_name="scale")
     col1, col2 = st.columns([3, 2])
 
     with col1:
-        st.subheader("Тональність по сторонах конфлікту")
-        pivot = (
-            df.groupby(["side", "sentiment"])
-            .size().reset_index(name="count")
-        )
+        pivot = df.groupby(["side", "sentiment"]).size().reset_index(name="count")
         pivot["pct"] = pivot.groupby("side")["count"].transform(
             lambda x: (x / x.sum() * 100).round(1)
         )
         fig = px.bar(
-            pivot, x="side", y="pct", color="sentiment",
+            pivot,
+            x="side",
+            y="pct",
+            color="sentiment",
             color_discrete_map=SENTIMENT_COLORS,
-            text="pct", barmode="stack", height=380,
+            text="pct",
+            barmode="stack",
+            title="Тональність по сторонах конфлікту (%)",
             labels={"side": "Сторона", "pct": "%", "sentiment": "Тональність"},
             category_orders={"side": ["pro-Ukrainian", "Neutral", "pro-Russian", "Unknown"]},
         )
         fig.update_traces(texttemplate="%{text:.1f}%", textposition="inside")
-        fig.update_layout(plot_bgcolor="rgba(0,0,0,0)", margin=dict(t=20, b=20))
-        st.plotly_chart(fig, use_container_width=True)
+        style_plotly(fig, height=390)
+        st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG)
 
     with col2:
-        st.subheader("Загальний розподіл")
         counts = df["sentiment"].value_counts().reset_index()
         counts.columns = ["sentiment", "count"]
         fig2 = px.pie(
-            counts, names="sentiment", values="count",
-            color="sentiment", color_discrete_map=SENTIMENT_COLORS,
-            hole=0.55, height=380,
+            counts,
+            names="sentiment",
+            values="count",
+            color="sentiment",
+            color_discrete_map=SENTIMENT_COLORS,
+            hole=0.60,
+            title="Загальний баланс тональності",
         )
-        fig2.update_traces(textinfo="percent+label")
-        fig2.update_layout(showlegend=False, margin=dict(t=20, b=20))
-        st.plotly_chart(fig2, use_container_width=True)
-
-    st.divider()
+        fig2.update_traces(textinfo="percent+label", textfont=dict(color="#FAFAFA"))
+        style_plotly(fig2, height=390, showlegend=False)
+        st.plotly_chart(fig2, width="stretch", config=PLOTLY_CONFIG)
 
     # ── ДИНАМІКА У ЧАСІ ──────────────────────
-    st.subheader("Динаміка негативних настроїв у часі")
-
+    render_section_header("Динаміка негативних настроїв у часі", icon_name="activity")
     selected = st.multiselect(
-        "Сторони", ["pro-Ukrainian", "pro-Russian", "Neutral"],
-        default=["pro-Ukrainian", "pro-Russian"]
+        "Сторони для порівняння",
+        ["pro-Ukrainian", "pro-Russian", "Neutral"],
+        default=["pro-Ukrainian", "pro-Russian"],
     )
 
     df_time = df[df["side"].isin(selected)].copy()
-    df_time["month"] = df_time["date"].dt.to_period("M").astype(str)
+    df_time["month"] = df_time["date"].dt.tz_localize(None).dt.to_period("M").astype(str)
 
-    time_data = (
-        df_time.groupby(["month", "side", "sentiment"])
-        .size().reset_index(name="count")
-    )
+    time_data = df_time.groupby(["month", "side", "sentiment"]).size().reset_index(name="count")
     time_data["pct"] = time_data.groupby(["month", "side"])["count"].transform(
         lambda x: (x / x.sum() * 100).round(1)
     )
     neg_data = time_data[time_data["sentiment"] == "negative"]
 
     fig3 = px.line(
-        neg_data, x="month", y="pct", color="side",
-        color_discrete_map=SIDE_COLORS, markers=True, height=350,
+        neg_data,
+        x="month",
+        y="pct",
+        color="side",
+        color_discrete_map=SIDE_COLORS,
+        markers=True,
+        line_shape="spline",
         labels={"month": "Місяць", "pct": "% негативних", "side": "Сторона"},
     )
-    fig3.update_layout(plot_bgcolor="rgba(0,0,0,0)",
-                       hovermode="x unified", margin=dict(t=20, b=20))
+    fig3.update_traces(line=dict(width=2.6), marker=dict(size=7))
+    fig3.update_layout(hovermode="x unified")
     fig3.update_xaxes(tickangle=45)
-    st.plotly_chart(fig3, use_container_width=True)
-
-    st.divider()
+    style_plotly(fig3, height=360)
+    st.plotly_chart(fig3, width="stretch", config=PLOTLY_CONFIG)
 
     # ── ЗРАЗКИ ПОСТІВ ────────────────────────
-    st.subheader("🔍 Зразки постів")
-
+    render_section_header("Зразки проаналізованих повідомлень", icon_name="search")
     if "sent_df" not in st.session_state:
         st.session_state["sent_df"] = df
     else:
@@ -267,24 +278,28 @@ def show_sentiment_page():
         sent_filter = st.selectbox(
             "Тональність",
             ["negative", "positive", "neutral"],
-            key="sent_filter"
+            key="sent_filter",
         )
     with col_b:
         side_filter = st.selectbox(
             "Сторона",
             ["Всі"] + sorted(df["side"].dropna().unique().tolist()),
-            key="side_filter"
+            key="side_filter",
         )
 
     sample_df = df[df["sentiment"] == sent_filter]
     if side_filter != "Всі":
         sample_df = sample_df[sample_df["side"] == side_filter]
 
-    st.caption(f"Знайдено: {len(sample_df):,} постів")
+    st.caption(f"Знайдено: {len(sample_df):,} постів (показано до 5 зразків)")
 
     for _, row in sample_df.head(5).iterrows():
-        with st.expander(f"[{row['side']}] score: {row['sentiment_score']}"):
-            st.write(row["message"])
+        render_post_card(
+            side=row["side"],
+            sentiment=row["sentiment"],
+            score=row["sentiment_score"],
+            message=row["message"],
+        )
 
 
 if __name__ == "__main__":
@@ -293,4 +308,5 @@ if __name__ == "__main__":
         page_icon="💬",
         layout="wide",
     )
+    inject_theme()
     show_sentiment_page()

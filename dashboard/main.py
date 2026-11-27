@@ -1,29 +1,44 @@
 # Запуск: streamlit run dashboard/main.py
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import streamlit as st
 
+from dashboard.theme import (
+    inject_theme,
+    render_feature_card,
+    render_kpi_row,
+    render_kv_table_card,
+    render_main_hero,
+    render_metric_bars_card,
+    render_page_header,
+    render_pipeline_flow,
+    render_section_header,
+    render_sidebar_brand,
+)
+
 st.set_page_config(
-    page_title="Аналіз політичних настроїв",
-    page_icon="📡",
+    page_title="Sentinel — Аналіз інформаційних ризиків",
+    page_icon="🛡️",
     layout="wide",
     initial_sidebar_state="expanded",
 )
+inject_theme()
 
 # ─────────────────────────────────────────────
 # Навігація
 # ─────────────────────────────────────────────
 NAV_OPTIONS = [
-    "🏠 Головна",
-    "🔬 Сегментація каналів",
-    "💬 Аналіз тональності",
-    "⚠️ Ризики та Live-аналіз",
-    "⚖️ Бенчмарк кластеризації",
-    "📖 Про модуль",
+    "Огляд системи",
+    "Сегментація каналів",
+    "Аналіз тональності",
+    "Моніторинг ризиків",
+    "Бенчмарк і Ablation",
+    "Документація",
 ]
-st.session_state.setdefault("nav", "🏠 Головна")
+st.session_state.setdefault("nav", "Огляд системи")
 
 
 def _go_to(target: str) -> None:
@@ -31,125 +46,175 @@ def _go_to(target: str) -> None:
 
 
 with st.sidebar:
-    st.title("📡 Sentiment Monitor")
-    st.caption("Магістерська робота")
-    st.divider()
-
+    render_sidebar_brand(
+        seg_ready="seg_df" in st.session_state,
+        sent_ready="sent_df" in st.session_state,
+    )
     page = st.radio(
         "Розділ",
         options=NAV_OPTIONS,
         key="nav",
         label_visibility="collapsed",
     )
-
     st.divider()
+    st.caption("КНУ ім. Тараса Шевченка • ФІТ • 2026")
 
 # ─────────────────────────────────────────────
-# СТОРІНКА: Головна
+# СТОРІНКА: Огляд системи
 # ─────────────────────────────────────────────
-if page == "🏠 Головна":
-    st.title("📡 Моніторинг політичних настроїв")
-    st.subheader("Курсова робота: Розробка програмного модуля сегментації та аналізу політичних настроїв у соціальних мережах")
-    st.divider()
+if page == "Огляд системи":
+    render_main_hero(
+        title="Інтелектуальна програмна система моніторингу та аналізу інформаційних ризиків",
+        subtitle=(
+            "Магістерська платформа для щільнісної сегментації Telegram-каналів (HDBSCAN + UMAP), "
+            "мультимовного NLP-аналізу тональності (XLM-RoBERTa), скорингу ризиків і детекції сплесків у часі."
+        ),
+        badges=["HDBSCAN + UMAP", "XLM-RoBERTa", "66 260 каналів", "79.5M+ постів"],
+        kicker="SENTINEL • MASTER'S INTELLIGENCE CONSOLE",
+    )
 
-    col1, col2, col3 = st.columns(3)
+    render_kpi_row([
+        {"label": "Корпус каналів", "value": "66 260", "sub": "сирі метадані channels.csv", "accent": "blue", "icon": "database"},
+        {"label": "Silhouette (Weighted)", "value": "0.651", "sub": "проти 0.356 у baseline", "accent": "emerald", "icon": "chart"},
+        {"label": "Узгодженість ARI", "value": "0.692", "sub": "вдвічі вище за K-Means (0.219)", "accent": "indigo", "icon": "radar"},
+        {"label": "Чистота (Purity)", "value": "94.2%", "sub": "на перетині з еталоном Leiden", "accent": "amber", "icon": "check"},
+    ])
 
-    with col1:
-        st.markdown("### 🔬 Сегментація")
-        st.markdown("""
-        Автоматична кластеризація сирих каналів
-        (`channels.csv`) на основі ознак:
-        - Мовний та алфавітний профіль (`uk`/`ru`/латиниця)
-        - Масштаб аудиторії та структура опису
-        - Вік каналу
-        - HDBSCAN алгоритм (щільнісна кластеризація)
-        - Автоматичне виявлення аномалій (`-1`)
-        """)
+    render_section_header("Аналітичні модулі", "Робочі простори системи", icon_name="compass")
+
+    row1_c1, row1_c2 = st.columns(2)
+    with row1_c1:
+        render_feature_card(
+            icon_name="layers",
+            title="Сегментація каналів",
+            tag="HDBSCAN + UMAP",
+            summary="Щільнісна кластеризація сирих каналів без фіксованого k та виділення шумових аномалій.",
+            bullets=[
+                "4 режими: baseline, weighted, semantic_umap, full_posts",
+                "Інтерактивні карти UMAP 2D / PCA 2D та профілі кластерів",
+            ],
+            accent="blue",
+        )
         st.button(
-            "Відкрити →",
+            "Відкрити сегментацію →",
             key="btn_seg",
+            type="primary",
+            width="stretch",
             on_click=_go_to,
-            args=("🔬 Сегментація каналів",),
+            args=("Сегментація каналів",),
         )
 
-    with col2:
-        st.markdown("### 💬 Аналіз тональності")
-        st.markdown("""
-        Sentiment analysis постів за допомогою
-        мультимовної NLP моделі:
-        - XLM-RoBERTa (Cardiff NLP)
-        - Positive / Neutral / Negative
-        - Розбивка по сторонах конфлікту
-        - Динаміка у часі
-        - 500–1000 постів за запит
-        """)
+    with row1_c2:
+        render_feature_card(
+            icon_name="message",
+            title="Аналіз тональності",
+            tag="XLM-RoBERTa",
+            summary="Трансформерна класифікація емоційного забарвлення мультимовних постів Telegram.",
+            bullets=[
+                "Оцінка Positive / Neutral / Negative без машинного перекладу",
+                "Розподіл по сторонах конфлікту та динаміка у часі",
+            ],
+            accent="indigo",
+        )
         st.button(
-            "Відкрити →",
+            "Відкрити тональність →",
             key="btn_sent",
+            type="primary",
+            width="stretch",
             on_click=_go_to,
-            args=("💬 Аналіз тональності",),
+            args=("Аналіз тональності",),
         )
 
-    with col3:
-        st.markdown("### ⚠️ Ризики та бенчмарк")
-        st.markdown("""
-        Інструменти ризик-моніторингу:
-        - Індекс ризику (`RiskScorer`, 0–100)
-        - Детектор сплесків (`SpikeDetector`)
-        - Live-перевірка тексту
-        - Порівняння HDBSCAN vs K-Means vs DBSCAN
-        """)
+    st.markdown('<div style="height:0.8rem;"></div>', unsafe_allow_html=True)
+
+    row2_c1, row2_c2 = st.columns(2)
+    with row2_c1:
+        render_feature_card(
+            icon_name="alert",
+            title="Моніторинг ризиків",
+            tag="RiskScorer + Spikes",
+            summary="Комплексне виявлення ризикових джерел, часових аномалій та миттєва перевірка тексту.",
+            bullets=[
+                "Інтегральний Risk Score (0–100) із деталізацією тригерів",
+                "Ковзний Z-score детектор сплесків + Live-перевірка",
+            ],
+            accent="crimson",
+        )
         st.button(
-            "Відкрити ризики →",
+            "Відкрити моніторинг →",
             key="btn_risk",
+            type="primary",
+            width="stretch",
             on_click=_go_to,
-            args=("⚠️ Ризики та Live-аналіз",),
+            args=("Моніторинг ризиків",),
         )
 
-    st.divider()
+    with row2_c2:
+        render_feature_card(
+            icon_name="scale",
+            title="Бенчмарк і Ablation",
+            tag="HDBSCAN vs K-Means",
+            summary="Експериментальне порівняння алгоритмів кластеризації та оцінка внеску інженерії ознак.",
+            bullets=[
+                "Метрики Silhouette, Davies-Bouldin, ARI, NMI та Purity",
+                "Покроковий Ablation Study (4 режими) та експорт у CSV",
+            ],
+            accent="emerald",
+        )
+        st.button(
+            "Відкрити бенчмарк →",
+            key="btn_bench",
+            type="primary",
+            width="stretch",
+            on_click=_go_to,
+            args=("Бенчмарк і Ablation",),
+        )
 
-    # Архітектура
-    st.subheader("🏗️ Архітектура модуля")
+    render_section_header("Результати та потік даних", "Experimental Summary", icon_name="bolt")
+    mcol1, mcol2 = st.columns([1.05, 1.45])
+    with mcol1:
+        render_metric_bars_card(
+            title="Порівняння якості кластеризації",
+            subtitle="10 000 каналів • channels.csv",
+            bars=[
+                {"label": "Weighted HDBSCAN — Purity", "value": "94.2%", "pct": 94.2, "accent": "emerald"},
+                {"label": "Weighted HDBSCAN — ARI", "value": "0.692", "pct": 69.2, "accent": "blue"},
+                {"label": "Weighted HDBSCAN — Silhouette", "value": "0.651", "pct": 65.1, "accent": "cyan"},
+                {"label": "Baseline HDBSCAN — ARI", "value": "0.450", "pct": 45.0, "accent": "indigo"},
+                {"label": "K-Means (k=8) — ARI", "value": "0.219", "pct": 21.9, "accent": "crimson"},
+            ],
+        )
+    with mcol2:
+        render_kv_table_card(
+            title="Архітектура програмних модулів",
+            subtitle="core/ & dashboard/",
+            rows=[
+                ("DataLoader", "core/data_loader.py", "CSV-стрімінг і Reservoir Sampling"),
+                ("TextPreprocessor", "core/preprocessor.py", "Очищення тексту та емодзі"),
+                ("ChannelClusterizer", "core/channel_clusterizer.py", "HDBSCAN сегментація каналів"),
+                ("SemanticEmbedder", "core/semantic_embedder.py", "Ембедінги + UMAP проєкція"),
+                ("PostAggregator", "core/post_aggregator.py", "Агрегація поведінки постів"),
+                ("Risk & Spikes", "core/risk_scorer.py", "Risk Score та Z-score сплески"),
+                ("ClusterBenchmark", "core/cluster_benchmark.py", "HDBSCAN vs K-Means vs DBSCAN"),
+                ("SentimentAnalyzer", "core/sentiment_analyzer.py", "NLP-пайплайн XLM-RoBERTa"),
+            ],
+            accent="blue",
+        )
 
-    col_a, col_b = st.columns(2)
-    with col_a:
-        st.markdown("""
-        **Модулі системи:**
-
-        | Модуль | Файл | Відповідальність |
-        |--------|------|-----------------|
-        | DataLoader | `core/data_loader.py` | Завантаження CSV, Reservoir Sampling |
-        | TextPreprocessor | `core/preprocessor.py` | Очищення тексту |
-        | ChannelClusterizer | `core/channel_clusterizer.py` | HDBSCAN сегментація |
-        | ChannelSemanticEmbedder | `core/semantic_embedder.py` | Ембедінги + UMAP проєкція |
-        | PostBehaviorAggregator | `core/post_aggregator.py` | Потокова агрегація ознак постів |
-        | RiskScorer / SpikeDetector | `core/risk_scorer.py` | Оцінка ризиків, детектор сплесків |
-        | ClusteringBenchmark | `core/cluster_benchmark.py` | HDBSCAN vs K-Means vs DBSCAN + Ablation |
-        | SentimentAnalyzer | `core/sentiment_analyzer.py` | NLP тональність |
-        | Dashboard | `dashboard/` | Streamlit візуалізація |
-        """)
-
-    with col_b:
-        st.markdown("""
-        **Технологічний стек:**
-
-        | Компонент | Технологія |
-        |-----------|-----------|
-        | Мова | Python 3.10+ |
-        | ML | Scikit-learn |
-        | Зменшення розмірності | UMAP (`umap-learn`) |
-        | NLP | HuggingFace Transformers |
-        | Модель | XLM-RoBERTa |
-        | UI | Streamlit |
-        | Візуалізація | Plotly |
-        | Дані | Zenodo (79M постів) |
-        """)
+    render_section_header("Етапи обробки даних", "End-to-End Pipeline", icon_name="activity")
+    render_pipeline_flow([
+        ("01 / INGEST", "DataLoader", "Потокове читання CSV та Reservoir Sampling для 79M+ постів."),
+        ("02 / CLEAN", "TextPreprocessor", "Очищення URL/HTML/@mentions зі збереженням емодзі."),
+        ("03 / SEGMENT", "HDBSCAN + UMAP", "Щільнісна кластеризація каналів і виділення аномалій (-1)."),
+        ("04 / NLP", "XLM-RoBERTa", "Пакетна класифікація тональності мультимовних текстів."),
+        ("05 / RISK", "RiskScorer & Spikes", "Розрахунок Risk Score, пошук Z-score сплесків та алерти."),
+    ])
 
 
 # ─────────────────────────────────────────────
 # СТОРІНКА: Сегментація
 # ─────────────────────────────────────────────
-elif page == "🔬 Сегментація каналів":
+elif page == "Сегментація каналів":
     from dashboard.segmentation_page import show_segmentation_page
     show_segmentation_page()
 
@@ -157,82 +222,74 @@ elif page == "🔬 Сегментація каналів":
 # ─────────────────────────────────────────────
 # СТОРІНКА: Тональність
 # ─────────────────────────────────────────────
-elif page == "💬 Аналіз тональності":
+elif page == "Аналіз тональності":
     from dashboard.sentiment_page import show_sentiment_page
     show_sentiment_page()
 
 
 # ─────────────────────────────────────────────
-# СТОРІНКА: Ризики та Live-аналіз
+# СТОРІНКА: Моніторинг ризиків
 # ─────────────────────────────────────────────
-elif page == "⚠️ Ризики та Live-аналіз":
+elif page == "Моніторинг ризиків":
     from dashboard.risk_page import show_risk_page
     show_risk_page()
 
 
 # ─────────────────────────────────────────────
-# СТОРІНКА: Бенчмарк кластеризації
+# СТОРІНКА: Бенчмарк і Ablation
 # ─────────────────────────────────────────────
-elif page == "⚖️ Бенчмарк кластеризації":
+elif page == "Бенчмарк і Ablation":
     from dashboard.benchmark_page import show_benchmark_page
     show_benchmark_page()
 
 
 # ─────────────────────────────────────────────
-# СТОРІНКА: Про модуль
+# СТОРІНКА: Документація
 # ─────────────────────────────────────────────
-elif page == "📖 Про модуль":
-    st.title("📖 Про програмний модуль")
-    st.divider()
+elif page == "Документація":
+    render_page_header(
+        title="Документація та наукові засади системи",
+        subtitle="Джерела даних, методологія щільнісної сегментації та інженерні принципи реалізації.",
+        kicker="SENTINEL • SYSTEM SPECIFICATION",
+        icon_name="book",
+        badges=["Магістерська робота 2026", "SOLID Architecture", "CI Tested (15/15)"],
+    )
 
-    st.markdown("""
-    ## Мета роботи
-    Розробка програмного модуля для автоматичної сегментації
-    Telegram-каналів та аналізу політичних настроїв у контексті
-    українсько-російського збройного конфлікту.
+    c1, c2 = st.columns(2)
+    with c1:
+        render_feature_card(
+            icon_name="database",
+            title="Мета та корпус даних",
+            tag="Zenodo 10.5281/zenodo.16949193",
+            summary="Відкритий дослідницький датасет Telegram-каналів періоду 2015–2024 років.",
+            bullets=[
+                "66 260 нерозмічених каналів у channels.csv як первинний вхід",
+                "Понад 79.5 млн повідомлень для аналізу тональності та ризиків",
+                "3 074 канали leiden_clusters.csv — лише для зовнішньої валідації",
+            ],
+            accent="blue",
+            min_height_px=215,
+        )
+    with c2:
+        render_feature_card(
+            icon_name="chart",
+            title="Підсумки експериментів",
+            tag="Weighted HDBSCAN",
+            summary="Зважена щільнісна сегментація усуває вплив віку й перекіс за розміром каналів.",
+            bullets=[
+                "Weighted: Silhouette = 0.651, ARI = 0.692, Purity = 94.2%",
+                "Semantic + UMAP: знижує шум до 5.4% при Purity = 85.4%",
+                "HDBSCAN випереджає K-Means за ARI більш ніж у 2 рази",
+            ],
+            accent="emerald",
+            min_height_px=215,
+        )
 
-    ## Джерело даних
-    Датасет містить сирі метадані **66,260 Telegram-каналів** (`channels.csv`),
-    пов'язаних з українсько-російським конфліктом за період 2015–2024,
-    а також понад 79 мільйонів постів. Окремо файл `leiden_clusters.csv`
-    (3,074 розмічених канали) використовується лише як зовнішній еталон для валідації.
-
-    ## Методологія сегментації
-    1. Витяг ознак із сирих метаданих та текстів `channels.csv` (`title`, `about`, `participants_count`, `date`)
-    2. Інженерія ознак: частки алфавіту та мов (`cyrillic_ratio`, `uk_ratio`, `ru_ratio`), `log1p`, вік каналу
-    3. Стандартизація ознак (`StandardScaler`)
-    4. Щільнісна кластеризація **HDBSCAN** без фіксованого `k` та з виділенням аномалій (`-1`)
-    5. Зовнішня валідація на перетині з Leiden: **ARI ≈ 0.45–0.49**, **NMI ≈ 0.40–0.44**
-
-    ## Методологія аналізу тональності
-    1. Вибірка постів з текстових файлів
-    2. Очищення тексту (URL, mentions, HTML)
-    3. Аналіз мультимовною моделлю XLM-RoBERTa
-    4. Агрегація результатів по сегментах каналів
-    5. Візуалізація динаміки у часі
-
-    ## Ключові результати
-
-    ### Сегментація каналів
-    - Сегментація виконується безпосередньо на нерозміченому масиві **`channels.csv` (66,260 каналів)**
-    - HDBSCAN виокремлює стійкі мовно-структурні кластери (україномовні, російськомовні, іншомовні тощо) без витоку міток Leiden
-    - Автоматично ізолюються аномальні / прикордонні канали (`-1`, ~10–12%) для пріоритетного моніторингу ризиків
-    - На перетині з еталоном `leiden_clusters.csv` алгоритм демонструє узгодженість **ARI ≈ 0.45–0.49**, **NMI ≈ 0.40–0.44**
-
-    ### Аналіз тональності
-    - Pro-Ukrainian канали: **41.2%** негативних постів
-    - Pro-Russian канали: **23.0%** негативних постів
-    - Загальний розподіл: 58.6% нейтральних, 23.6% негативних, 17.8% позитивних
-    - Pro-Ukrainian канали демонструють вищий рівень негативної тональності
-
-    ## Принципи розробки
-    Модуль розроблено згідно з принципами **SOLID**:
-    - **S** — кожен клас має одну зону відповідальності
-    - **O** — модель NLP замінюється без зміни коду
-    - **L** — компоненти взаємозамінні
-    - **I** — окремі інтерфейси для різних задач
-    - **D** — залежності передаються через конструктор
-    """)
-
-    st.divider()
-    st.caption("Розроблено як магістерська робота | 2026")
+    render_section_header("Принципи інженерної реалізації", "SOLID", icon_name="cpu")
+    render_pipeline_flow([
+        ("S — SRP", "Єдина відповідальність", "Кожен клас відповідає за окремий етап: завантаження, очищення, HDBSCAN, NLP або ризики."),
+        ("O — OCP", "Відкритість / закритість", "Трансформерні моделі й режими ознак змінюються конфігурацією без переписування ядра."),
+        ("L — LSP", "Взаємозамінність", "Бекенди ембедінгів (TF-IDF / Transformer) мають уніфікований інтерфейс fit_transform."),
+        ("I — ISP", "Розділення інтерфейсів", "Незалежні API для сегментації, аналізу тональності, бенчмарку та ризик-скорингу."),
+        ("D — DIP", "Інверсія залежностей", "Параметри передаються через типізовані dataclass-конфігурації (AppConfig)."),
+    ])

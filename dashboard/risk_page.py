@@ -1,3 +1,4 @@
+import html
 import os
 import sys
 from pathlib import Path
@@ -11,20 +12,18 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from core.risk_scorer import RiskScorer, SpikeDetector
-
-RISK_LEVEL_COLORS = {
-    "Low":      "#2ECC71",
-    "Medium":   "#F1C40F",
-    "High":     "#E67E22",
-    "Critical": "#E74C3C",
-}
-
-SIDE_COLORS = {
-    "pro-Ukrainian": "#005BBB",
-    "pro-Russian":   "#CC0000",
-    "Neutral":       "#888888",
-    "Unknown":       "#CCCCCC",
-}
+from dashboard.theme import (
+    PLOTLY_CONFIG,
+    RISK_LEVEL_COLORS,
+    SIDE_COLORS,
+    inject_theme,
+    render_empty_state,
+    render_factor_chips,
+    render_kpi_row,
+    render_page_header,
+    render_section_header,
+    style_plotly,
+)
 
 LIVE_PRESETS = {
     "Нейтральна новина": (
@@ -79,16 +78,18 @@ def _set_live_preset(text: str) -> None:
 
 
 def show_risk_page():
-    st.title("⚠️ Моніторинг інформаційних ризиків")
-    st.caption(
-        "Інтегральний скоринг каналів (`RiskScorer`), детектор часових сплесків (`SpikeDetector`) "
-        "та миттєва перевірка окремих повідомлень."
+    render_page_header(
+        title="Моніторинг інформаційних ризиків",
+        subtitle="Інтегральний індекс ризику каналів (0–100), Z-score детектор сплесків у часі та Live-аналіз текстів.",
+        kicker="SENTINEL • RISK & ANOMALY COMMAND",
+        icon_name="alert",
+        badges=["RiskScorer", "SpikeDetector", "Live Text Check"],
     )
 
     tab1, tab2, tab3 = st.tabs([
-        "📊 Індекс ризику каналів",
-        "📈 Детектор сплесків у часі",
-        "🧪 Live-перевірка тексту",
+        "Індекс ризику каналів",
+        "Детектор сплесків у часі",
+        "Live-перевірка тексту",
     ])
 
     # ── TAB 1: RiskScorer ─────────────────────────────────────────────
@@ -98,19 +99,18 @@ def show_risk_page():
 
         if "seg_df" in st.session_state:
             scored_df = scorer.score_channels(st.session_state["seg_df"])
-            st.info("Використано результати HDBSCAN-сегментації з поточної сесії.", icon="ℹ️")
+            st.info("Використано результати HDBSCAN-сегментації з поточної сесії.")
         else:
-            col_cfg1, col_cfg2, col_cfg3 = st.columns([2, 2, 1])
+            col_cfg1, col_cfg2, col_cfg3 = st.columns([2, 2, 1.35], vertical_alignment="bottom")
             with col_cfg1:
                 ch_path = st.text_input("Шлях до channels.csv", value="data/raw/channels.csv", key="risk_ch_path")
             with col_cfg2:
                 val_path = st.text_input("Еталон (опціонально)", value="data/raw/leiden_clusters.csv", key="risk_val_path")
             with col_cfg3:
-                st.write("")
                 run_risk_btn = st.button(
-                    "▶ Оцінити ризики на channels.csv (10 000)",
+                    "Оцінити ризики (10 000)",
                     type="primary",
-                    use_container_width=True,
+                    width="stretch",
                 )
 
             if run_risk_btn:
@@ -122,19 +122,23 @@ def show_risk_page():
             scored_df = st.session_state.get("risk_scored_df")
 
         if scored_df is None:
-            st.info("👈 Запустіть оцінювання ризиків вище або спершу виконайте сегментацію на сторінці «Сегментація каналів».")
+            render_empty_state(
+                "alert",
+                "Індекс ризику ще не розраховано",
+                "Натисніть «Оцінити ризики (10 000)» вище або спершу запустіть сегментацію HDBSCAN.",
+            )
         else:
             summary = scorer.get_risk_summary(scored_df)
-            k1, k2, k3, k4 = st.columns(4)
-            k1.metric("🔴 Критичний ризик",   f"{summary['critical_count']:,}")
-            k2.metric("🟠 Високий ризик",     f"{summary['high_count']:,}")
-            k3.metric("📊 Середній бал ризику", f"{summary['mean_score']} / 100")
-            k4.metric("⚠️ Частка High+Critical", f"{summary['high_plus_pct']}%")
+            render_kpi_row([
+                {"label": "Критичний ризик", "value": f"{summary['critical_count']:,}", "sub": "балів ≥ 80", "accent": "crimson", "icon": "alert"},
+                {"label": "Високий ризик", "value": f"{summary['high_count']:,}", "sub": "балів 60–79", "accent": "orange", "icon": "bolt"},
+                {"label": "Середній бал ризику", "value": f"{summary['mean_score']} / 100", "sub": f"макс: {summary['max_score']}", "accent": "blue", "icon": "chart"},
+                {"label": "Частка High+Critical", "value": f"{summary['high_plus_pct']}%", "sub": f"усього {summary['total']:,} каналів", "accent": "amber", "icon": "radar"},
+            ])
 
-            st.divider()
+            render_section_header("Аналіз розподілу ризиків", icon_name="chart")
             c1, c2 = st.columns(2)
             with c1:
-                st.subheader("Розподіл за рівнями ризику")
                 lvl_counts = scored_df["risk_level"].value_counts().reset_index()
                 lvl_counts.columns = ["risk_level", "count"]
                 fig_lvl = px.bar(
@@ -144,14 +148,13 @@ def show_risk_page():
                     color="risk_level",
                     color_discrete_map=RISK_LEVEL_COLORS,
                     category_orders={"risk_level": ["Low", "Medium", "High", "Critical"]},
+                    title="Розподіл каналів за рівнями ризику",
                     labels={"risk_level": "Рівень ризику", "count": "Каналів"},
-                    height=350,
                 )
-                fig_lvl.update_layout(plot_bgcolor="rgba(0,0,0,0)", showlegend=False, margin=dict(t=20, b=20))
-                st.plotly_chart(fig_lvl, use_container_width=True)
+                style_plotly(fig_lvl, height=360, showlegend=False)
+                st.plotly_chart(fig_lvl, width="stretch", config=PLOTLY_CONFIG)
 
             with c2:
-                st.subheader("Масштаб аудиторії vs Індекс ризику")
                 plot_src = scored_df.sample(n=min(5000, len(scored_df)), random_state=42)
                 x_col = "log_participants" if "log_participants" in plot_src.columns else "risk_score"
                 hover = [c for c in ["title", "username", "cluster_name", "risk_factors"] if c in plot_src.columns]
@@ -162,15 +165,14 @@ def show_risk_page():
                     color="risk_level",
                     color_discrete_map=RISK_LEVEL_COLORS,
                     hover_data=hover or None,
+                    title="Масштаб аудиторії vs Індекс ризику",
                     labels={"log_participants": "log1p(підписників)", "risk_score": "Risk Score"},
-                    height=350,
-                    opacity=0.7,
+                    opacity=0.75,
                 )
-                fig_sc.update_layout(plot_bgcolor="rgba(0,0,0,0)", margin=dict(t=20, b=20))
-                st.plotly_chart(fig_sc, use_container_width=True)
+                style_plotly(fig_sc, height=360)
+                st.plotly_chart(fig_sc, width="stretch", config=PLOTLY_CONFIG)
 
-            st.divider()
-            st.subheader("Реєстр каналів за рівнем ризику")
+            render_section_header("Реєстр каналів за рівнем ризику", icon_name="table")
             f1, f2 = st.columns(2)
             with f1:
                 selected_levels = st.multiselect(
@@ -196,9 +198,9 @@ def show_risk_page():
                 ]
                 if c in filtered.columns
             ]
-            st.dataframe(filtered[disp_cols].head(500).reset_index(drop=True), use_container_width=True, height=380)
+            st.dataframe(filtered[disp_cols].head(500).reset_index(drop=True), width="stretch", height=380)
             st.download_button(
-                "⬇️ Завантажити таблицю ризиків (CSV)",
+                "Завантажити таблицю ризиків (CSV)",
                 data=filtered[disp_cols].to_csv(index=False).encode("utf-8"),
                 file_name="channel_risk_report.csv",
                 mime="text/csv",
@@ -208,10 +210,10 @@ def show_risk_page():
     with tab2:
         if "sent_df" in st.session_state and not st.session_state["sent_df"].empty:
             spike_src = st.session_state["sent_df"]
-            st.info("Використано результати аналізу тональності з поточної сесії.", icon="ℹ️")
+            st.info("Використано результати аналізу тональності з поточної сесії.")
         else:
             spike_src = generate_demo_spike_data()
-            st.info("📌 Demo-режим: синтетичний часовий ряд із двома контрольними кризовими сплесками.", icon="ℹ️")
+            st.info("Demo-режим: синтетичний часовий ряд із двома контрольованими кризовими сплесками.")
 
         s1, s2, s3 = st.columns(3)
         with s1:
@@ -239,9 +241,11 @@ def show_risk_page():
             color="side" if group_present else None,
             color_discrete_map=SIDE_COLORS if group_present else None,
             markers=True,
-            height=400,
+            line_shape="spline",
+            title="Динаміка негативної тональності та виявлені аномальні сплески",
             labels={"period": "Період", "neg_pct": "% негативних постів", "side": "Сторона"},
         )
+        fig_spike.update_traces(line=dict(width=2.5))
         if not alerts_df.empty:
             fig_spike.add_trace(
                 go.Scatter(
@@ -249,7 +253,12 @@ def show_risk_page():
                     y=alerts_df["neg_pct"],
                     mode="markers",
                     name="Аномальний сплеск",
-                    marker=dict(color="#E74C3C", symbol="diamond", size=13, line=dict(width=1.5, color="#FFFFFF")),
+                    marker=dict(
+                        color="#F43F5E",
+                        symbol="diamond",
+                        size=12,
+                        line=dict(width=2, color="#FAFAFA"),
+                    ),
                     text=[
                         f"{r.get('side', '')} | Z={r['z_score']} ({r['severity']})"
                         for _, r in alerts_df.iterrows()
@@ -257,19 +266,34 @@ def show_risk_page():
                     hoverinfo="text+x+y",
                 )
             )
-        fig_spike.update_layout(plot_bgcolor="rgba(0,0,0,0)", hovermode="x unified", margin=dict(t=20, b=20))
+        fig_spike.update_layout(hovermode="x unified")
         fig_spike.update_xaxes(tickangle=45)
-        st.plotly_chart(fig_spike, use_container_width=True)
+        style_plotly(fig_spike, height=410)
+        st.plotly_chart(fig_spike, width="stretch", config=PLOTLY_CONFIG)
 
-        st.subheader(f"🚨 Зафіксовані алерти сплесків ({len(alerts_df)})")
+        render_section_header(f"Зафіксовані алерти сплесків ({len(alerts_df)})", icon_name="alert")
         if alerts_df.empty:
             st.success("За обраним порогом Z-score аномальних сплесків не виявлено.")
         else:
+            top_cards = []
+            for _, r in alerts_df.head(4).iterrows():
+                side_txt = html.escape(str(r.get("side", "Усі")))
+                top_cards.append(
+                    '<div class="alert-card">'
+                    f'<div style="font-family:JetBrains Mono,monospace;font-size:0.76rem;color:#F43F5E;font-weight:700;">'
+                    f'{html.escape(str(r["severity"]))} • Z={r["z_score"]}</div>'
+                    f'<div style="font-size:1.00rem;font-weight:700;color:#FAFAFA;margin:0.2rem 0;">'
+                    f'{html.escape(str(r["period"]))} ({side_txt})</div>'
+                    f'<div style="font-size:0.82rem;color:#D4D4D8;">Негатив: <b>{r["neg_pct"]}%</b> (база {r["rolling_mean"]}%)</div>'
+                    '</div>'
+                )
+            st.markdown(f'<div class="alert-grid">{"".join(top_cards)}</div>', unsafe_allow_html=True)
+
             alert_cols = [
                 c for c in ["period", "side", "neg_pct", "rolling_mean", "z_score", "severity", "post_count"]
                 if c in alerts_df.columns
             ]
-            st.dataframe(alerts_df[alert_cols], use_container_width=True)
+            st.dataframe(alerts_df[alert_cols], width="stretch")
 
     # ── TAB 3: Live Text Analyzer ─────────────────────────────────────
     with tab3:
@@ -278,8 +302,8 @@ def show_risk_page():
         pcols = st.columns(3)
         for col, (label, sample_txt) in zip(pcols, LIVE_PRESETS.items()):
             col.button(
-                f"📋 {label}",
-                use_container_width=True,
+                label,
+                width="stretch",
                 on_click=_set_live_preset,
                 args=(sample_txt,),
             )
@@ -289,12 +313,16 @@ def show_risk_page():
             key="live_text",
             height=130,
         )
-        use_xlm = st.toggle(
-            "Використати XLM-RoBERTa (довше при першому запуску)",
-            value=False,
-        )
+        tcol1, tcol2 = st.columns([2.2, 1], vertical_alignment="center")
+        with tcol1:
+            use_xlm = st.toggle(
+                "Використати XLM-RoBERTa (точніше, довше при першому запуску)",
+                value=False,
+            )
+        with tcol2:
+            analyze_btn = st.button("Проаналізувати текст", type="primary", width="stretch")
 
-        if st.button("🔍 Проаналізувати текст", type="primary"):
+        if analyze_btn:
             if not user_text.strip():
                 st.warning("Введіть непорожній текст.")
             else:
@@ -308,7 +336,12 @@ def show_risk_page():
                             st.session_state["_live_xlm_analyzer"] = analyzer
 
                 res = RiskScorer().analyze_text(user_text, use_transformer=use_xlm, analyzer=analyzer)
-                st.caption(f"Рушій: **{res['engine']}** | Рівень: **{res['risk_level']}** | Тональність: **{res['sentiment']}** | Оцінка токсичності: **{res['toxicity_est']:.2f}**")
+                render_kpi_row([
+                    {"label": "Індекс ризику", "value": f"{res['risk_score']} / 100", "accent": "crimson" if res["risk_score"] >= 60 else "blue", "icon": "alert"},
+                    {"label": "Рівень загрози", "value": res["risk_level"], "accent": "orange" if res["risk_level"] in ("High", "Critical") else "emerald", "icon": "shield"},
+                    {"label": "Тональність", "value": res["sentiment"], "sub": res["engine"], "accent": "indigo", "icon": "message"},
+                    {"label": "Оцінка токсичності", "value": f"{res['toxicity_est']:.2f}", "sub": "шкала 0.00–1.00", "accent": "amber", "icon": "activity"},
+                ])
 
                 gcol, bcol = st.columns(2)
                 with gcol:
@@ -316,21 +349,23 @@ def show_risk_page():
                         go.Indicator(
                             mode="gauge+number",
                             value=res["risk_score"],
-                            title={"text": f"Індекс ризику ({res['risk_level']})"},
+                            title={"text": f"Індекс ризику ({res['risk_level']})", "font": {"color": "#FAFAFA"}},
+                            number={"font": {"color": "#FAFAFA", "family": "JetBrains Mono, monospace"}},
                             gauge={
-                                "axis": {"range": [0, 100]},
-                                "bar": {"color": RISK_LEVEL_COLORS.get(res["risk_level"], "#333333")},
+                                "axis": {"range": [0, 100], "tickcolor": "#71717A"},
+                                "bgcolor": "rgba(17,19,24,0.7)",
+                                "bar": {"color": RISK_LEVEL_COLORS.get(res["risk_level"], "#3B82F6")},
                                 "steps": [
-                                    {"range": [0, 35], "color": "#EAFAF1"},
-                                    {"range": [35, 60], "color": "#FEF9E7"},
-                                    {"range": [60, 80], "color": "#FDF2E9"},
-                                    {"range": [80, 100], "color": "#FDEDEC"},
+                                    {"range": [0, 35], "color": "rgba(16, 185, 129, 0.16)"},
+                                    {"range": [35, 60], "color": "rgba(245, 158, 11, 0.16)"},
+                                    {"range": [60, 80], "color": "rgba(249, 115, 22, 0.18)"},
+                                    {"range": [80, 100], "color": "rgba(244, 63, 94, 0.22)"},
                                 ],
                             },
                         )
                     )
-                    fig_g.update_layout(height=280, margin=dict(t=40, b=10))
-                    st.plotly_chart(fig_g, use_container_width=True)
+                    style_plotly(fig_g, height=290, margin={"t": 45, "b": 15, "l": 25, "r": 25})
+                    st.plotly_chart(fig_g, width="stretch", config=PLOTLY_CONFIG)
 
                 with bcol:
                     prob_df = pd.DataFrame({
@@ -343,21 +378,20 @@ def show_risk_page():
                         y="Клас",
                         orientation="h",
                         color="Клас",
-                        color_discrete_map={"negative": "#E74C3C", "neutral": "#95A5A6", "positive": "#2ECC71"},
+                        color_discrete_map={"negative": "#F43F5E", "neutral": "#52525B", "positive": "#10B981"},
                         range_x=[0, 1],
-                        height=280,
                         title="Розподіл ймовірностей тональності",
                     )
-                    fig_prob.update_layout(plot_bgcolor="rgba(0,0,0,0)", showlegend=False, margin=dict(t=40, b=10))
-                    st.plotly_chart(fig_prob, use_container_width=True)
+                    style_plotly(fig_prob, height=290, showlegend=False, margin={"t": 45, "b": 15, "l": 16, "r": 16})
+                    st.plotly_chart(fig_prob, width="stretch", config=PLOTLY_CONFIG)
 
                 st.markdown("**Очищений текст:**")
-                st.code(res["clean_text"], language=None)
+                st.code(res["clean_text"], language=None, wrap_lines=True)
                 st.markdown("**Виявлені фактори ризику:**")
-                for factor in res["risk_factors"]:
-                    st.markdown(f"- {factor}")
+                render_factor_chips(res["risk_factors"], level=res["risk_level"])
 
 
 if __name__ == "__main__":
     st.set_page_config(page_title="Моніторинг ризиків", page_icon="⚠️", layout="wide")
+    inject_theme()
     show_risk_page()
